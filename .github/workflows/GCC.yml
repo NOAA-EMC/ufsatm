@@ -21,7 +21,7 @@ jobs:
 
     strategy:
       matrix:
-        gcc_ver: ["15.2.0"]
+        gcc_ver: ["15"]
         mpi: ["mpich", "openmpi"]
 
     steps:
@@ -76,7 +76,7 @@ jobs:
     strategy:
       matrix:
         cmake_opts: ["-D32BIT=ON", "-D32BIT=OFF"]
-        gcc_ver: ["15.2.0"]
+        gcc_ver: ["15"]
         mpi: ["mpich", "openmpi"]
 
     steps:
