@@ -1033,7 +1033,7 @@ module GFS_typedefs
     integer              :: dfi_radar_max_intervals_plus_one
 
     !
-    logical              :: effr_in            !< eg to turn on ffective radii for MG
+    logical              :: effr_in            !< flag to turn on effective radii for MG
     logical              :: microp_uniform
     logical              :: do_cldliq
     logical              :: do_cldice
@@ -1673,7 +1673,6 @@ module GFS_typedefs
 
 !--- debug flags
     logical              :: debug
-    logical              :: pre_rad         !< flag for testing purpose
     logical              :: print_diff_pgr  !< print average change in pgr every timestep (does not need debug flag)
 
 !--- variables modified at each time step
@@ -4137,7 +4136,6 @@ module GFS_typedefs
 
 !--- debug flags
     logical              :: debug          = .false.
-    logical              :: pre_rad        = .false.         !< flag for testing purpose
     logical              :: print_diff_pgr = .false.         !< print average change in pgr every timestep
 
 !  max and min lon and lat for critical relative humidity
@@ -4392,7 +4390,7 @@ module GFS_typedefs
                                iau_delthrs,iaufhrs,iau_inc_files,iau_filter_increments,     &
                                iau_drymassfixer,iau_regional,iau_inc_scale,                 &
                           !--- debug options
-                               debug, pre_rad, print_diff_pgr,                              &
+                               debug, print_diff_pgr,                                       &
                           !--- parameter range for critical relative humidity
                                max_lon, max_lat, min_lon, min_lat, rhcmax, huge,            &
                                phys_version,                                                &
@@ -5553,7 +5551,6 @@ module GFS_typedefs
 
 !--- debug flags
     Model%debug            = debug
-    Model%pre_rad          = pre_rad
     Model%print_diff_pgr   = print_diff_pgr
 
 !--- tracer handling
@@ -7538,7 +7535,6 @@ module GFS_typedefs
       print *, ' '
       print *, 'debug flags'
       print *, ' debug             : ', Model%debug
-      print *, ' pre_rad           : ', Model%pre_rad
       print *, ' '
       print *, 'variables modified at each time step'
       print *, ' ipt               : ', Model%ipt
