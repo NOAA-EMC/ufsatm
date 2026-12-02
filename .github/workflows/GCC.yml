@@ -21,13 +21,13 @@ jobs:
 
     strategy:
       matrix:
-        gcc_ver: ["12"]
+        gcc_ver: ["15"]
         mpi: ["mpich", "openmpi"]
 
     steps:
 
     - name: checkout-ufsatm
-      uses: actions/checkout@v4
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
       with:
         path: ${{ github.workspace }}/ufsatm
         submodules: recursive
@@ -41,7 +41,7 @@ jobs:
 
     - name: cache-spack
       id: cache-spack
-      uses: actions/cache@v4
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 #v6.1.0
       with:
         path: ${{ github.workspace }}/spack-develop
         key: spack-${{ hashFiles('ufsatm/ci/spack.yaml') }}-gcc${{ matrix.gcc_ver }}-${{ matrix.mpi }}
@@ -76,7 +76,7 @@ jobs:
     strategy:
       matrix:
         cmake_opts: ["-D32BIT=ON", "-D32BIT=OFF"]
-        gcc_ver: ["12"]
+        gcc_ver: ["15"]
         mpi: ["mpich", "openmpi"]
 
     steps:
@@ -107,14 +107,14 @@ jobs:
         if [[ "${{ env.devbuild }}" == "ON" ]]; then sudo apt-get install doxygen graphviz; fi
 
     - name: checkout-ufsatm
-      uses: actions/checkout@v4
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
       with:
         path: ${{ github.workspace }}/ufsatm
         submodules: recursive
 
     - name: cache-spack
       id: cache-spack
-      uses: actions/cache/restore@v4
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 #v6.1.0
       with:
         path: ${{ github.workspace }}/spack-develop
         key: spack-${{ hashFiles('ufsatm/ci/spack.yaml') }}-gcc${{ matrix.gcc_ver }}-${{ matrix.mpi }}
@@ -147,7 +147,7 @@ jobs:
         gcovr -r .. -v --html-details --gcov-executable gcov-12 --exclude $GITHUB_WORKSPACE/ufsatm/tests --exclude $GITHUB_WORKSPACE/ufsatm/stochastic_physics --exclude $GITHUB_WORKSPACE/ufsatm/build/ccpp --exclude $GITHUB_WORKSPACE/ufsatm/ccpp/physics --exclude $GITHUB_WORKSPACE/ufsatm/ccpp/framework --exclude $GITHUB_WORKSPACE/ufsatm/atmos_cubed_sphere  --exclude CMakeFiles --print-summary -o test-coverage.html
 
     - name: upload-test-coverage
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 #v7.0.2
       if: ${{ env.devbuild == 'ON' }}
       with:
         name: test-coverage-ufsatm-${{ github.sha }}
@@ -162,7 +162,7 @@ jobs:
         make doxygen_doc
 
     - name: upload-docs
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 #v7.0.2
       if: ${{ env.devbuild == 'ON' }}
       with:
         name: docs-ufsatm
@@ -170,7 +170,7 @@ jobs:
           build/docs/html
 
     - name: debug-artifacts
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 #v7.0.2
       if: ${{ failure() }}
       with:
         name: ccpp_prebuild_logs-gcc${{ matrix.gcc_ver }}-${{ matrix.mpi }}-${{ matrix.cmake_opts }}
