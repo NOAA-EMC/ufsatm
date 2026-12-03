@@ -125,7 +125,7 @@ if(RRTMGP_32BIT)
 else()
   message(STATUS "Compile CCPP RTE-RRTMGP with 64-bit precision")
   remove_definitions(-DRTE_USE_SP)
-  set(CMAKE_Fortran_FLAGS_RTERRTMGP  ${CMAKE_Fortran_FLAGS_PHYSICS})
+  set(CMAKE_Fortran_FLAGS_RTERRTMGP  "${CMAKE_Fortran_FLAGS_PHYSICS} -fpscomp logicals")
 endif()
 
 #------------------------------------------------------------------------------
