@@ -272,9 +272,16 @@ ccpp_validator(VERBOSITY ${CCPP_VERBOSITY}
                TYPE "HOST")
 
 if(CCPP_32BIT)
-  message(STATUS "Compile CCPP slow physics with 32-bit precision")
-  set(CCPP_KINDS "kind_phys=REAL32")
+  set(KIND_PHYS "REAL32")
+else()
+  set(KIND_PHYS "REAL64")
 endif()
+if(32BIT)
+  set(KIND_DYN "REAL32")
+else()
+  set(KIND_DYN "REAL64")
+endif()
+ccpp_kinds(CCPP_KINDS KIND_PHYS ${KIND_PHYS} KIND_DYN ${KIND_DYN})
 
 #------------------------------------------------------------------------------
 # Run ccpp_capgen_ng
@@ -302,6 +309,11 @@ set(CAPGEN_FILES ${CCPP_FILES})
 message(STATUS "List of capgen dependencies: ${CAPGEN_DEPENDENCIES}")
 message(STATUS "List of filtered scheme files: ${SCHEME_FORTRAN_FILES}")
 message(STATUS "List of capgen-generated files: ${CAPGEN_FILES}")
+
+#------------------------------------------------------------------------------
+# TEMPO microphysics: take kinds from ccpp_kinds
+#------------------------------------------------------------------------------
+add_definitions(-Dtempo_ccpp)
 
 #------------------------------------------------------------------------------
 # Set compile options for either 32/64bit physics build
@@ -371,32 +383,33 @@ endif()
 #------------------------------------------------------------------------------
 message(STATUS "Disabling OpenMP for rte-rrtmgp radiation")
 set(RRTMGP_SOURCES
-    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/gas-optics/mo_gas_optics.F90
-    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/gas-optics/mo_gas_optics_constants.F90
-    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/gas-optics/mo_gas_concentrations.F90
-    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/gas-optics/mo_gas_optics_util_string.F90
-    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rrtmgp-frontend/mo_gas_optics_rrtmgp.F90
-    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rrtmgp-kernels/mo_gas_optics_rrtmgp_kernels.F90
-    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rrtmgp-frontend/mo_cloud_optics_rrtmgp.F90
-    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/extensions/mo_rrtmgp_clr_all_sky.F90
-    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/extensions/mo_fluxes_byband.F90
-    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/extensions/solar_variability/mo_solar_variability.F90
-    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/extensions/mo_heating_rates.F90
-    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/extensions/mo_fluxes_bygpoint.F90
-    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/extensions/mo_compute_bc.F90
-    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/extensions/mo_cloud_sampling.F90
-    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rte-frontend/mo_rte_util_array_validation.F90
-    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rte-frontend/mo_rte_config.F90
-    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rte-frontend/mo_source_functions.F90
-    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rte-frontend/mo_rte_sw.F90
-    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rte-frontend/mo_fluxes.F90
-    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rte-frontend/mo_rte_lw.F90
-    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rte-kernels/mo_rte_util_array.F90
-    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rte-kernels/mo_rte_solver_kernels.F90
-    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rte-kernels/mo_optical_props_kernels.F90
-    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rte-kernels/mo_fluxes_broadband_kernels.F90
-    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rte-frontend/mo_rte_kind.F90
-    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rte-frontend/mo_optical_props.F90
+    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rrtmgp/frontend/mo_cloud_optics_rrtmgp.F90
+    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rrtmgp/frontend/mo_gas_optics_rrtmgp.F90
+    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rrtmgp/kernels/mo_cloud_optics_rrtmgp_kernels.F90
+    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rrtmgp/kernels/mo_gas_optics_rrtmgp_kernels.F90
+    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rte/frontend/gas-optics-template/mo_gas_optics.F90
+    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rte/frontend/gas-optics-template/mo_gas_concentrations.F90
+    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rte/frontend/gas-optics-template/mo_gas_optics_util_string.F90
+    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rte/frontend/gas-optics-template/mo_gas_optics_constants.F90
+    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rte/frontend/mo_rte_util_array_validation.F90
+    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rte/frontend/mo_rte_config.F90
+    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rte/frontend/mo_source_functions.F90
+    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rte/frontend/mo_rte_sw.F90
+    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rte/frontend/mo_fluxes.F90
+    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rte/frontend/mo_rte_lw.F90
+    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rte/frontend/mo_optical_props.F90
+    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rte/kernels/mo_fluxes_broadband_kernels.F90
+    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rte/kernels/mo_optical_props_kernels.F90
+    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rte/kernels/mo_rte_kind.F90
+    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rte/kernels/mo_rte_solver_kernels.F90
+    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rte/kernels/mo_rte_util_array.F90
+    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rte/extensions/mo_fluxes_byband.F90
+    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rte/extensions/mo_heating_rates.F90
+    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rte/extensions/mo_rrtmgp_clr_all_sky.F90
+    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rte/extensions/mo_fluxes_bygpoint.F90
+    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rte/extensions/mo_compute_bc.F90
+    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rte/extensions/mo_cloud_sampling.F90
+    ${SCHEME_FILES_DIR}/Radiation/RRTMGP/rte-rrtmgp/rte/extensions/solar_variability/mo_solar_variability.F90
 )
 
 if(CMAKE_Fortran_COMPILER_ID MATCHES "GNU")
@@ -405,6 +418,14 @@ elseif(CMAKE_Fortran_COMPILER_ID MATCHES "Intel")
   set_property(SOURCE ${RRTMGP_SOURCES} APPEND PROPERTY COMPILE_OPTIONS -qno-openmp)
 else()
   message(FATAL_ERROR "Flags to disable OpenMP not defined for Fortran compiler ${CMAKE_Fortran_COMPILER_ID}")
+endif()
+
+#------------------------------------------------------------------------------
+# Add flag needed for logicals bits crossing a language or compiler boundary.
+# Needed by rte-rrtmgp. Intel only.
+#------------------------------------------------------------------------------
+if(CMAKE_Fortran_COMPILER_ID MATCHES "Intel")
+  set_property(SOURCE ${RRTMGP_SOURCES} APPEND PROPERTY COMPILE_OPTIONS -fpscomp logicals)
 endif()
 
 #------------------------------------------------------------------------------
@@ -473,6 +494,7 @@ endif()
 if (CMAKE_BUILD_TYPE STREQUAL "Release")
   message(STATUS "Reducing optimization to -O2 for autogenerated capgen files")
   set_property(SOURCE ${CAPGEN_FILES} APPEND PROPERTY COMPILE_OPTIONS -O0)
+  set_property(SOURCE ${HOST_FILES_DIR}/physics/physics/CONV/Grell_Freitas/cu_gf_deep.F90 APPEND PROPERTY COMPILE_OPTIONS -O2)
 endif()
 
 #------------------------------------------------------------------------------
