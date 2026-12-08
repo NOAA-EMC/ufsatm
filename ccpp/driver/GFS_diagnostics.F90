@@ -1411,6 +1411,7 @@ module GFS_diagnostics
     ExtDiag(idx)%unit = 'kg/m**2'
     ExtDiag(idx)%mod_name = 'gfs_phys'
     ExtDiag(idx)%cnvfac = cn_th
+    ExtDiag(idx)%intpl_method = 'bilinear'
     ExtDiag(idx)%data%var2 => IntDiag%frzr(:)
 
     idx = idx + 1
@@ -1420,6 +1421,7 @@ module GFS_diagnostics
     ExtDiag(idx)%unit = 'kg/m**2'
     ExtDiag(idx)%mod_name = 'gfs_phys'
     ExtDiag(idx)%cnvfac = cn_th
+    ExtDiag(idx)%intpl_method = 'bilinear'
     ExtDiag(idx)%data%var2 => IntDiag%frzrb(:)
 
     idx = idx + 1
@@ -1429,6 +1431,7 @@ module GFS_diagnostics
     ExtDiag(idx)%unit = 'kg/m**2'
     ExtDiag(idx)%mod_name = 'gfs_phys'
     ExtDiag(idx)%cnvfac = cn_th
+    ExtDiag(idx)%intpl_method = 'bilinear'
     ExtDiag(idx)%data%var2 => IntDiag%frozr(:)
 
     idx = idx + 1
@@ -1438,6 +1441,7 @@ module GFS_diagnostics
     ExtDiag(idx)%unit = 'kg/m**2'
     ExtDiag(idx)%mod_name = 'gfs_phys'
     ExtDiag(idx)%cnvfac = cn_th
+    ExtDiag(idx)%intpl_method = 'bilinear'
     ExtDiag(idx)%data%var2 => IntDiag%frozrb(:)
 
     idx = idx + 1
@@ -1447,6 +1451,7 @@ module GFS_diagnostics
     ExtDiag(idx)%unit = 'kg/m**2'
     ExtDiag(idx)%mod_name = 'gfs_phys'
     ExtDiag(idx)%cnvfac = cn_th
+    ExtDiag(idx)%intpl_method = 'bilinear'
     ExtDiag(idx)%data%var2 => IntDiag%tsnowp(:)
 
     idx = idx + 1
@@ -1456,6 +1461,7 @@ module GFS_diagnostics
     ExtDiag(idx)%unit = 'kg/m**2'
     ExtDiag(idx)%mod_name = 'gfs_phys'
     ExtDiag(idx)%cnvfac = cn_th
+    ExtDiag(idx)%intpl_method = 'bilinear'
     ExtDiag(idx)%data%var2 => IntDiag%tsnowpb(:)
 
     idx = idx + 1
@@ -1472,6 +1478,7 @@ module GFS_diagnostics
     ExtDiag(idx)%desc = 'total rain at this time step'
     ExtDiag(idx)%unit = 'XXX'
     ExtDiag(idx)%mod_name = 'gfs_phys'
+    ExtDiag(idx)%intpl_method = 'bilinear'
     ExtDiag(idx)%data%var2 => IntDiag%rain(:)
 
     idx = idx + 1
@@ -1480,6 +1487,7 @@ module GFS_diagnostics
     ExtDiag(idx)%desc = 'convective rain at this time step'
     ExtDiag(idx)%unit = 'XXX'
     ExtDiag(idx)%mod_name = 'gfs_phys'
+    ExtDiag(idx)%intpl_method = 'bilinear'
     ExtDiag(idx)%data%var2 => IntDiag%rainc(:)
 
     idx = idx + 1
@@ -1488,6 +1496,7 @@ module GFS_diagnostics
     ExtDiag(idx)%desc = 'ice fall at this time step'
     ExtDiag(idx)%unit = 'XXX'
     ExtDiag(idx)%mod_name = 'gfs_phys'
+    ExtDiag(idx)%intpl_method = 'bilinear'
     ExtDiag(idx)%data%var2 => IntDiag%ice(:)
 
     idx = idx + 1
@@ -1496,6 +1505,7 @@ module GFS_diagnostics
     ExtDiag(idx)%desc = 'snow fall at this time step'
     ExtDiag(idx)%unit = 'XXX'
     ExtDiag(idx)%mod_name = 'gfs_phys'
+    ExtDiag(idx)%intpl_method = 'bilinear'
     ExtDiag(idx)%data%var2 => IntDiag%snow(:)
 
     idx = idx + 1
@@ -1504,6 +1514,7 @@ module GFS_diagnostics
     ExtDiag(idx)%desc = 'graupel fall at this time step'
     ExtDiag(idx)%unit = 'XXX'
     ExtDiag(idx)%mod_name = 'gfs_phys'
+    ExtDiag(idx)%intpl_method = 'bilinear'
     ExtDiag(idx)%data%var2 => IntDiag%graupel(:)
 
     idx = idx + 1
@@ -1515,6 +1526,7 @@ module GFS_diagnostics
     ExtDiag(idx)%cnvfac = cn_th
     ExtDiag(idx)%time_avg = .TRUE.
     ExtDiag(idx)%time_avg_kind = 'full'
+    ExtDiag(idx)%intpl_method = 'bilinear'
     ExtDiag(idx)%data%var2 => IntDiag%totice(:)
 
     idx = idx + 1
@@ -1525,6 +1537,7 @@ module GFS_diagnostics
     ExtDiag(idx)%mod_name = 'gfs_phys'
     ExtDiag(idx)%cnvfac = cn_th
     ExtDiag(idx)%time_avg = .TRUE.
+    ExtDiag(idx)%intpl_method = 'bilinear'
     ExtDiag(idx)%data%var2 => IntDiag%toticeb(:)
 
     idx = idx + 1
@@ -1536,6 +1549,7 @@ module GFS_diagnostics
     ExtDiag(idx)%cnvfac = cn_th
     ExtDiag(idx)%time_avg = .TRUE.
     ExtDiag(idx)%time_avg_kind = 'full'
+    ExtDiag(idx)%intpl_method = 'bilinear'
     ExtDiag(idx)%data%var2 => IntDiag%totsnw(:)
 
     idx = idx + 1
@@ -1546,6 +1560,7 @@ module GFS_diagnostics
     ExtDiag(idx)%mod_name = 'gfs_phys'
     ExtDiag(idx)%cnvfac = cn_th
     ExtDiag(idx)%time_avg = .TRUE.
+    ExtDiag(idx)%intpl_method = 'bilinear'
     ExtDiag(idx)%data%var2 => IntDiag%totsnwb(:)
 
     idx = idx + 1
@@ -1557,6 +1572,7 @@ module GFS_diagnostics
     ExtDiag(idx)%cnvfac = cn_th
     ExtDiag(idx)%time_avg = .TRUE.
     ExtDiag(idx)%time_avg_kind = 'full'
+    ExtDiag(idx)%intpl_method = 'bilinear'
     ExtDiag(idx)%data%var2 => IntDiag%totgrp(:)
 
     idx = idx + 1
@@ -1567,6 +1583,7 @@ module GFS_diagnostics
     ExtDiag(idx)%mod_name = 'gfs_phys'
     ExtDiag(idx)%cnvfac = cn_th
     ExtDiag(idx)%time_avg = .TRUE.
+    ExtDiag(idx)%intpl_method = 'bilinear'
     ExtDiag(idx)%data%var2 => IntDiag%totgrpb(:)
 
     if(associated(Coupling%sfcdlw)) then
@@ -3133,6 +3150,7 @@ module GFS_diagnostics
     ExtDiag(idx)%desc = 'total time-step precipitation'
     ExtDiag(idx)%unit = 'm'
     ExtDiag(idx)%mod_name = 'gfs_sfc'
+    ExtDiag(idx)%intpl_method = 'bilinear'
     ExtDiag(idx)%data%var2 => Sfcprop%tprcp(:)
 
     idx = idx + 1
