@@ -4,12 +4,16 @@
   branch = dev/emc
 [submodule "ccpp/framework"]
   path = ccpp/framework
-  url = https://github.com/NCAR/ccpp-framework
-  branch = feature/capgen-v1
+  #url = https://github.com/NCAR/ccpp-framework
+  #branch = feature/capgen-v1
+  url = https://github.com/climbfuji/ccpp-framework
+  branch = feature/long_comments_generate_warnings
 [submodule "ccpp/physics"]
   path = ccpp/physics
-  url = https://github.com/ufs-community/ccpp-physics
-  branch = ufs/dev
+  #url = https://github.com/ufs-community/ccpp-physics
+  #branch = ufs/dev
+  url = https://github.com/climbfuji/ccpp-physics
+  branch = bugfix/longlines
 [submodule "upp"]
   path = upp
   url = https://github.com/NOAA-EMC/UPP
