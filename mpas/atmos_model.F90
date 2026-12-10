@@ -565,7 +565,7 @@ contains
     ! Open and parse the XML file.
     root = xml_parse_file(trim(constituents_file))
     if (.not. xml_is_valid(root)) then
-       call mpas_log_write(subname // " could not find xml file: "//trim(constituents_file), messageType=MPAS_LOG_CRIT)
+       print*, subname, ' ERROR: could not find/parse constituents xml: ', trim(constituents_file)
        ierr = -1
        return
     end if

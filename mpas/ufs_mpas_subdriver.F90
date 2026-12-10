@@ -340,7 +340,7 @@ contains
     integer,                 intent(out  ) :: nlevs, dt_dycore
     ! Locals
     character(len=*), parameter :: subname = 'ufs_mpas_subdriver::ufs_mpas_atm_core_init'
-    type (mpas_pool_type), pointer :: state, mesh
+    type (mpas_pool_type), pointer :: state, mesh, tend_pool
     integer :: ierr
     integer, pointer :: nVertLevels1, maxEdges1, maxEdges2, num_scalars
     real (kind=RKIND), pointer :: dt
@@ -351,6 +351,7 @@ contains
     character (len=StrKIND), pointer :: initial_time1, initial_time2
     type(field2dreal), pointer :: field_2d_real
     real(RKIND), dimension(:,:,:), pointer :: field_3d_real
+    real (kind=RKIND), pointer :: rt_diabatic_tend(:,:)
     logical, pointer :: config_apply_lbcs, do_sppt
 
     !
@@ -513,22 +514,27 @@ contains
     !
     call mpas_pool_get_field(domain_ptr % blocklist % allfields, 'tend_uzonal', field_2d_real, timelevel=1)
     call mpas_allocate_scratch_field(field_2d_real)
+    field_2d_real % array(:,:) = 0.0_RKIND
     nullify(field_2d_real)
 
     call mpas_pool_get_field(domain_ptr % blocklist % allfields, 'tend_umerid', field_2d_real, timelevel=1)
     call mpas_allocate_scratch_field(field_2d_real)
+    field_2d_real % array(:,:) = 0.0_RKIND
     nullify(field_2d_real)
 
     call mpas_pool_get_field(domain_ptr % blocklist % allfields, 'tend_ru_physics', field_2d_real, timelevel=1)
     call mpas_allocate_scratch_field(field_2d_real)
+    field_2d_real % array(:,:) = 0.0_RKIND
     nullify(field_2d_real)
 
     call mpas_pool_get_field(domain_ptr % blocklist % allfields, 'tend_rtheta_physics', field_2d_real, timelevel=1)
     call mpas_allocate_scratch_field(field_2d_real)
+    field_2d_real % array(:,:) = 0.0_RKIND
     nullify(field_2d_real)
 
     call mpas_pool_get_field(domain_ptr % blocklist % allfields, 'tend_rho_physics', field_2d_real, timelevel=1)
     call mpas_allocate_scratch_field(field_2d_real)
+    field_2d_real % array(:,:) = 0.0_RKIND
     nullify(field_2d_real)
 
     ! Initialize stochastic pattern generation
@@ -540,6 +546,11 @@ contains
           return
        end if
     endif
+
+    ! Initialize microphysics diabatic heting rate
+    call mpas_pool_get_subpool(domain_ptr % blocklist % structs, 'tend', tend_pool)
+    call mpas_pool_get_array(tend_pool, 'rt_diabatic_tend', rt_diabatic_tend)
+    rt_diabatic_tend(:,:) = 0.0_RKIND
 
     call mpas_log_write('Successful initialization of MPAS dynamical core')
 
