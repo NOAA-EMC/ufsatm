@@ -167,9 +167,9 @@ if (FV3)
     set(BUILD_POSTEXEC OFF)
     set(BUILD_TESTING OFF)
     find_package(crtm REQUIRED)
-    if (TARGET crtm)
+	if(TARGET crtm AND NOT TARGET crtm::crtm)
       add_library(crtm::crtm ALIAS crtm)
-    endif()
+	endif()
     add_subdirectory(upp)
     set(POST_SRC io/post_nems_routines.F90 io/post_fv3.F90)
     list(APPEND _ufsatm_defs_private INLINE_POST)
@@ -363,8 +363,8 @@ endif()
 
 # Always include EMC libraries in dycore install
 target_link_libraries(${DYCORE_TARGET} PUBLIC w3emc::w3emc_d
-                                              sp::sp_d
-                                              bacio::bacio_4
+                                              ip::ip_d
+                                              bacio::bacio
                                               ESMF::ESMF)
 
 # OpenMP
