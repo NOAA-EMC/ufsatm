@@ -8,8 +8,8 @@
   branch = develop
 [submodule "ccpp/physics"]
   path = ccpp/physics
-  url = https://github.com/barlage/ccpp-physics
-  branch = SFSbeta3.0_land
+  url = https://github.com/ufs-community/ccpp-physics
+  branch = production/SFSv1.0
 [submodule "upp"]
   path = upp
   url = https://github.com/NOAA-EMC/UPP
