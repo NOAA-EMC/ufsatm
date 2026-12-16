@@ -1,3 +1,30 @@
+########################################################################
+[ccpp-table-properties]
+  name = GFS_typedefs
+  type = host
+  dependencies_path = ../../ccpp/physics/physics
+  dependencies = hooks/physcons.F90
+  dependencies = Radiation/RRTMG/radlw_param.F90,Radiation/RRTMG/radsw_param.F90
+  dependencies = photochem/module_ozphys.F90,photochem/module_h2ophys.F90
+  dependencies = SFC_Models/Land/Noahmp/lnd_iau_mod.F90
+
+[ccpp-arg-table]
+  name = GFS_typedefs
+  type = host
+[LTP]
+  standard_name = extra_top_layer
+  long_name = extra top layer for radiation
+  units = count
+  dimensions = ()
+  type = integer
+[con_zero]
+  standard_name = constant_zero
+  long_name = definition of constant zero
+  units = 1
+  dimensions = ()
+  type = integer
+
+########################################################################
 [ccpp-table-properties]
   name = GFS_statein_type
   type = ddt
@@ -84,29 +111,29 @@
   type = real
   kind = kind_phys
 [ugrs]
-  standard_name = x_wind
-  long_name = zonal wind
+  standard_name = physics_timestep_initial_x_wind
+  long_name = zonal wind at the beginning of the physics timestep
   units = m s-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
 [ugrs(:,1)]
-  standard_name = x_wind_at_surface_adjacent_layer
-  long_name = zonal wind at lowest model layer
+  standard_name = physics_timestep_initial_x_wind_at_surface_adjacent_layer
+  long_name = zonal wind at lowest model layer at the beginning of the physics timestep
   units = m s-1
   dimensions = (horizontal_dimension)
   type = real
   kind = kind_phys
 [vgrs]
-  standard_name = y_wind
-  long_name = meridional wind
+  standard_name = physics_timestep_initial_y_wind
+  long_name = meridional wind at the beginning of the physics timestep
   units = m s-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
 [vgrs(:,1)]
-  standard_name = y_wind_at_surface_adjacent_layer
-  long_name = meridional wind at lowest model layer
+  standard_name = physics_timestep_initial_y_wind_at_surface_adjacent_layer
+  long_name = meridional wind at lowest model layer at the beginning of the physics timestep
   units = m s-1
   dimensions = (horizontal_dimension)
   type = real
@@ -169,230 +196,230 @@
   type = real
   kind = kind_phys
 [tgrs]
-  standard_name = air_temperature
-  long_name = model layer mean temperature
+  standard_name = physics_timestep_initial_air_temperature
+  long_name = model layer mean temperature at the beginning of the physics timestep
   units = K
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
 [tgrs(:,1)]
-  standard_name = air_temperature_at_surface_adjacent_layer
-  long_name = mean temperature at lowest model layer
+  standard_name = physics_timestep_initial_air_temperature_at_surface_adjacent_layer
+  long_name = mean temperature at lowest model layer at the beginning of the physics timestep
   units = K
   dimensions = (horizontal_dimension)
   type = real
   kind = kind_phys
 [qgrs]
-  standard_name = tracer_concentration
-  long_name = model layer mean tracer concentration
+  standard_name = physics_timestep_initial_tracer_concentration
+  long_name = model layer mean tracer concentration at the beginning of the physics timestep
   units = kg kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension,number_of_tracers)
   type = real
   kind = kind_phys
 [qgrs(:,:,index_of_specific_humidity_in_tracer_concentration_array)]
-  standard_name = specific_humidity
-  long_name = water vapor specific humidity
+  standard_name = physics_timestep_initial_specific_humidity
+  long_name = water vapor specific humidity at the beginning of the physics timestep
   units = kg kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
 [qgrs(:,1,index_of_specific_humidity_in_tracer_concentration_array)]
-  standard_name = specific_humidity_at_surface_adjacent_layer
-  long_name = water vapor specific humidity at lowest model layer
+  standard_name = physics_timestep_initial_specific_humidity_at_surface_adjacent_layer
+  long_name = water vapor specific humidity at lowest model layer at the beginning of the physics timestep
   units = kg kg-1
   dimensions = (horizontal_dimension)
   type = real
   kind = kind_phys
 [qgrs(:,:,index_of_cloud_liquid_water_mixing_ratio_in_tracer_concentration_array)]
-  standard_name = cloud_liquid_water_mixing_ratio
-  long_name = ratio of mass of cloud water to mass of dry air plus vapor (without condensates)
+  standard_name = physics_timestep_initial_cloud_liquid_water_mixing_ratio
+  long_name = ratio of mass of cloud water to mass of dry air plus vapor (without condensates) at the beginning of the physics timestep
   units = kg kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
 [qgrs(:,1,index_of_cloud_liquid_water_mixing_ratio_in_tracer_concentration_array)]
-  standard_name = cloud_liquid_water_mixing_ratio_at_surface_adjacent_layer
-  long_name = ratio of mass of cloud water to mass of dry air plus vapor (without condensates) at lowest model layer
+  standard_name = physics_timestep_initial_cloud_liquid_water_mixing_ratio_at_surface_adjacent_layer
+  long_name = ratio of mass of cloud water to mass of dry air plus vapor (without condensates) at lowest model layer at the beginning of the physics timestep
   units = kg kg-1
   dimensions = (horizontal_dimension)
   type = real
   kind = kind_phys
 [qgrs(:,:,index_of_cloud_ice_mixing_ratio_in_tracer_concentration_array)]
-  standard_name = cloud_ice_mixing_ratio
-  long_name = ratio of mass of ice water to mass of dry air plus vapor (without condensates)
+  standard_name = physics_timestep_initial_cloud_ice_mixing_ratio
+  long_name = ratio of mass of ice water to mass of dry air plus vapor (without condensates) at the beginning of the physics timestep
   units = kg kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
 [qgrs(:,:,index_of_rain_mixing_ratio_in_tracer_concentration_array)]
-  standard_name = rain_mixing_ratio
-  long_name = ratio of mass of rain water to mass of dry air plus vapor (without condensates)
+  standard_name = physics_timestep_initial_rain_mixing_ratio
+  long_name = ratio of mass of rain water to mass of dry air plus vapor (without condensates) at the beginning of the physics timestep
   units = kg kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
 [qgrs(:,:,index_of_snow_mixing_ratio_in_tracer_concentration_array)]
-  standard_name = snow_mixing_ratio
-  long_name = ratio of mass of snow water to mass of dry air plus vapor (without condensates)
+  standard_name = physics_timestep_initial_snow_mixing_ratio
+  long_name = ratio of mass of snow water to mass of dry air plus vapor (without condensates) at the beginning of the physics timestep
   units = kg kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
 [qgrs(:,:,index_of_graupel_mixing_ratio_in_tracer_concentration_array)]
-  standard_name = graupel_mixing_ratio
-  long_name = ratio of mass of graupel to mass of dry air plus vapor (without condensates)
+  standard_name = physics_timestep_initial_graupel_mixing_ratio
+  long_name = ratio of mass of graupel to mass of dry air plus vapor (without condensates) at the beginning of the physics timestep
   units = kg kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
 [qgrs(:,:,index_of_hail_mixing_ratio_in_tracer_concentration_array)]
-  standard_name = hail_mixing_ratio
-  long_name = ratio of mass of hail to mass of dry air plus vapor (without condensates)
+  standard_name = physics_timestep_initial_hail_mixing_ratio
+  long_name = ratio of mass of hail to mass of dry air plus vapor (without condensates) at the beginning of the physics timestep
   units = kg kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
   active = (index_of_hail_mixing_ratio_in_tracer_concentration_array > 0)
 [qgrs(:,:,index_of_ozone_mixing_ratio_in_tracer_concentration_array)]
-  standard_name = ozone_mixing_ratio
-  long_name = ozone mixing ratio
+  standard_name = physics_timestep_initial_ozone_mixing_ratio
+  long_name = ozone mixing ratio at the beginning of the physics timestep
   units = kg kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
 [qgrs(:,:,index_of_mass_number_concentration_of_hygroscopic_aerosols_in_tracer_concentration_array)]
-  standard_name = mass_number_concentration_of_hygroscopic_aerosols
-  long_name = number concentration of water-friendly aerosols
+  standard_name = physics_timestep_initial_mass_number_concentration_of_hygroscopic_aerosols
+  long_name = number concentration of water-friendly aerosols at the beginning of the physics timestep
   units = kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   active = (index_of_mass_number_concentration_of_hygroscopic_aerosols_in_tracer_concentration_array > 0)
   type = real
   kind = kind_phys
 [qgrs(:,:,index_of_mass_number_concentration_of_nonhygroscopic_ice_nucleating_aerosols_in_tracer_concentration_array)]
-  standard_name = mass_number_concentration_of_nonhygroscopic_ice_nucleating_aerosols
-  long_name = number concentration of ice-friendly aerosols
+  standard_name = physics_timestep_initial_mass_number_concentration_of_nonhygroscopic_ice_nucleating_aerosols
+  long_name = number concentration of ice-friendly aerosols at the beginning of the physics timestep
   units = kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   active = (index_of_mass_number_concentration_of_nonhygroscopic_ice_nucleating_aerosols_in_tracer_concentration_array > 0)
   type = real
   kind = kind_phys
 [qgrs(:,:,index_of_mass_number_concentration_of_cloud_droplets_in_tracer_concentration_array)]
-  standard_name = mass_number_concentration_of_cloud_liquid_water_particles_in_air
-  long_name = number concentration of cloud droplets (liquid)
+  standard_name = physics_timestep_initial_mass_number_concentration_of_cloud_liquid_water_particles_in_air
+  long_name = number concentration of cloud droplets (liquid) at the beginning of the physics timestep
   units = kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
   active = (index_of_mass_number_concentration_of_cloud_droplets_in_tracer_concentration_array > 0)
 [qgrs(:,:,index_of_mass_number_concentration_of_cloud_ice_in_tracer_concentration_array)]
-  standard_name = mass_number_concentration_of_cloud_ice_water_crystals_in_air
-  long_name = number concentration of ice
+  standard_name = physics_timestep_initial_mass_number_concentration_of_cloud_ice_water_crystals_in_air
+  long_name = number concentration of ice at the beginning of the physics timestep
   units = kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
 [qgrs(:,:,index_of_mass_number_concentration_of_rain_in_tracer_concentration_array)]
-  standard_name = mass_number_concentration_of_rain_water_in_air
-  long_name = number concentration of rain
+  standard_name = physics_timestep_initial_mass_number_concentration_of_rain_water_in_air
+  long_name = number concentration of rain at the beginning of the physics timestep
   units = kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
 [qgrs(:,:,index_of_mass_number_concentration_of_snow_in_tracer_concentration_array)]
-  standard_name = mass_number_concentration_of_snow_in_air
-  long_name = number concentration of snow
+  standard_name = physics_timestep_initial_mass_number_concentration_of_snow_in_air
+  long_name = number concentration of snow at the beginning of the physics timestep
   units = kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
 [qgrs(:,:,index_of_mass_number_concentration_of_graupel_in_tracer_concentration_array)]
-  standard_name = mass_number_concentration_of_graupel_in_air
-  long_name = number concentration of graupel
+  standard_name = physics_timestep_initial_mass_number_concentration_of_graupel_in_air
+  long_name = number concentration of graupel at the beginning of the physics timestep
   units = kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
 [qgrs(:,:,index_of_mass_number_concentration_of_hail_in_tracer_concentration_array)]
-  standard_name = mass_number_concentration_of_hail_in_air
-  long_name = number concentration of hail
+  standard_name = physics_timestep_initial_mass_number_concentration_of_hail_in_air
+  long_name = number concentration of hail at the beginning of the physics timestep
   units = kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
   active = (index_of_mass_number_concentration_of_hail_in_tracer_concentration_array > 0)
 [qgrs(:,:,index_of_reflectivity_of_rain_in_tracer_concentration_array)]
-  standard_name = reflectivity_of_rain_in_air
-  long_name = reflectivity of rain
+  standard_name = physics_timestep_initial_reflectivity_of_rain_in_air
+  long_name = reflectivity of rain at the beginning of the physics timestep
   units = m6 kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
   active = (index_of_reflectivity_of_rain_in_tracer_concentration_array > 0)
 [qgrs(:,:,index_of_reflectivity_of_graupel_in_tracer_concentration_array)]
-  standard_name = reflectivity_of_graupel_in_air
-  long_name = reflectivity of graupel
+  standard_name = physics_timestep_initial_reflectivity_of_graupel_in_air
+  long_name = reflectivity of graupel at the beginning of the physics timestep
   units = m6 kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
   active = (index_of_reflectivity_of_graupel_in_tracer_concentration_array > 0)
 [qgrs(:,:,index_of_reflectivity_of_hail_in_tracer_concentration_array)]
-  standard_name = reflectivity_of_hail_in_air
-  long_name = reflectivity of hail
+  standard_name = physics_timestep_initial_reflectivity_of_hail_in_air
+  long_name = reflectivity of hail at the beginning of the physics timestep
   units = m6 kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
   active = (index_of_reflectivity_of_hail_in_tracer_concentration_array > 0)
 [qgrs(:,:,index_of_cloud_condensation_nuclei_number_concentration_in_tracer_concentration_array)]
-  standard_name = cloud_condensation_nuclei_number_concentration
-  long_name = number concentration of cloud condensation nuclei
+  standard_name = physics_timestep_initial_cloud_condensation_nuclei_number_concentration
+  long_name = number concentration of cloud condensation nuclei at the beginning of the physics timestep
   units = kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
   active = ( index_of_cloud_condensation_nuclei_number_concentration_in_tracer_concentration_array > 0 )
 [qgrs(:,:,index_of_activated_cloud_condensation_nuclei_number_concentration_in_tracer_concentration_array)]
-  standard_name = activated_cloud_condensation_nuclei_number_concentration
-  long_name = number concentration of activated cloud condensation nuclei
+  standard_name = physics_timestep_initial_activated_cloud_condensation_nuclei_number_concentration
+  long_name = number concentration of activated cloud condensation nuclei at the beginning of the physics timestep
   units = kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
   active = ( index_of_activated_cloud_condensation_nuclei_number_concentration_in_tracer_concentration_array > 0 )
 [qgrs(:,:,index_of_graupel_volume_in_tracer_concentration_array)]
-  standard_name = graupel_volume
-  long_name = graupel particle volume
+  standard_name = physics_timestep_initial_graupel_volume
+  long_name = graupel particle volume at the beginning of the physics timestep
   units = m3 kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
   active = ( index_of_graupel_volume_in_tracer_concentration_array > 0 )
 [qgrs(:,:,index_of_hail_volume_in_tracer_concentration_array)]
-  standard_name = hail_volume
-  long_name = hail particle volume
+  standard_name = physics_timestep_initial_hail_volume
+  long_name = hail particle volume at the beginning of the physics timestep
   units = m3 kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
   active = ( index_of_hail_volume_in_tracer_concentration_array > 0 )
 [qgrs(:,:,index_of_turbulent_kinetic_energy_in_tracer_concentration_array)]
-  standard_name = turbulent_kinetic_energy
-  long_name = turbulent kinetic energy
-  units = J
+  standard_name = physics_timestep_initial_turbulent_kinetic_energy
+  long_name = physics_timestep_initial_turbulent kinetic energy at the beginning of the physics timestep
+  units = J kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
 [qgrs(:,:,index_of_updraft_area_fraction_in_tracer_concentration_array)]
-  standard_name = prognostic_updraft_area_fraction_in_convection
-  long_name = convective updraft area fraction
+  standard_name = physics_timestep_initial_updraft_area_fraction
+  long_name = convective updraft area fraction at the beginning of the physics timestep
   units = frac
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
   active = (index_of_updraft_area_fraction_in_tracer_concentration_array > 0 )
 [qgrs(:,:,index_of_updraft_velocity_in_tracer_concentration_array)]
-  standard_name = prognostic_updraft_velocity_in_convection
+  standard_name = physics_timestep_initial_updraft_velocity
   long_name = convective updraft velocity
   units = Pa s-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
@@ -400,15 +427,15 @@
   kind = kind_phys
   active = (index_of_updraft_velocity_in_tracer_concentration_array > 0 )
 [qgrs(:,:,index_for_smoke_in_tracer_concentration_array)]
-  standard_name = smoke_tracer_concentration
-  long_name = concentration of smoke
+  standard_name = physics_timestep_initial_smoke_tracer_concentration
+  long_name = concentration of smoke at the beginning of the physics timestep
   units = kg kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
 [qgrs(:,:,index_for_dust_in_tracer_concentration_array)]
-  standard_name = dust_tracer_concentration
-  long_name = concentration of dust
+  standard_name = physics_timestep_initial_dust_tracer_concentration
+  long_name = concentration of dust at the beginning of the physics timestep
   units = kg kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
@@ -431,264 +458,302 @@
   name = GFS_stateout_type
   type = ddt
 [gu0]
-  standard_name = x_wind_of_new_state
-  long_name = zonal wind updated by physics
+  standard_name = x_wind
+  long_name = zonal wind
   units = m s-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
 [gu0(:,1)]
-  standard_name = x_wind_of_new_state_at_surface_adjacent_layer
-  long_name = zonal wind at lowest model layer updated by physics
+  standard_name = x_wind_at_surface_adjacent_layer
+  long_name = zonal wind at lowest model layer
   units = m s-1
   dimensions = (horizontal_dimension)
   type = real
   kind = kind_phys
 [gv0]
-  standard_name = y_wind_of_new_state
-  long_name = meridional wind updated by physics
+  standard_name = y_wind
+  long_name = meridional wind
   units = m s-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
 [gv0(:,1)]
-  standard_name = y_wind_of_new_state_at_surface_adjacent_layer
-  long_name = meridional wind at lowest model layer updated by physics
+  standard_name = y_wind_at_surface_adjacent_layer
+  long_name = meridional wind at lowest model layer
   units = m s-1
   dimensions = (horizontal_dimension)
   type = real
   kind = kind_phys
 [gt0]
-  standard_name = air_temperature_of_new_state
-  long_name = temperature updated by physics
+  standard_name = air_temperature
+  long_name = air temperature
   units = K
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
 [gt0(:,1)]
-  standard_name = air_temperature_of_new_state_at_surface_adjacent_layer
-  long_name = temperature at lowest model layer updated by physics
+  standard_name = air_temperature_at_surface_adjacent_layer
+  long_name = temperature at lowest model layer
   units = K
   dimensions = (horizontal_dimension)
   type = real
   kind = kind_phys
 [gq0]
-  standard_name = tracer_concentration_of_new_state
-  long_name = tracer concentration updated by physics
+  standard_name = tracer_concentration
+  long_name = tracer concentration
   units = kg kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension,number_of_tracers)
   type = real
   kind = kind_phys
 [gq0(:,:,index_of_specific_humidity_in_tracer_concentration_array)]
-  standard_name = specific_humidity_of_new_state
-  long_name = water vapor specific humidity updated by physics
+  standard_name = specific_humidity
+  long_name = water vapor specific humidity
   units = kg kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
 [gq0(:,1,index_of_specific_humidity_in_tracer_concentration_array)]
-  standard_name = specific_humidity_of_new_state_at_surface_adjacent_layer
-  long_name = water vapor specific humidity at lowest model layer updated by physics
+  standard_name = specific_humidity_at_surface_adjacent_layer
+  long_name = water vapor specific humidity at lowest model layer
   units = kg kg-1
   dimensions = (horizontal_dimension)
   type = real
   kind = kind_phys
 [gq0(:,:,index_of_ozone_mixing_ratio_in_tracer_concentration_array)]
-  standard_name = ozone_concentration_of_new_state
-  long_name = ozone concentration updated by physics
+  standard_name = ozone_concentration
+  long_name = ozone concentration
   units = kg kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
 [gq0(:,:,index_of_cloud_liquid_water_mixing_ratio_in_tracer_concentration_array)]
-  standard_name = cloud_liquid_water_mixing_ratio_of_new_state
-  long_name = ratio of mass of cloud water to mass of dry air plus vapor (without condensates) updated by physics
+  standard_name = cloud_liquid_water_mixing_ratio
+  long_name = ratio of mass of cloud water to mass of dry air plus vapor (without condensates)
   units = kg kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
 [gq0(:,:,index_of_cloud_ice_mixing_ratio_in_tracer_concentration_array)]
-  standard_name = cloud_ice_mixing_ratio_of_new_state
-  long_name = ratio of mass of ice water to mass of dry air plus vapor (without condensates) updated by physics
+  standard_name = cloud_ice_mixing_ratio
+  long_name = ratio of mass of ice water to mass of dry air plus vapor (without condensates)
   units = kg kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
 [gq0(:,:,index_of_rain_mixing_ratio_in_tracer_concentration_array)]
-  standard_name = rain_mixing_ratio_of_new_state
-  long_name = ratio of mass of rain water to mass of dry air plus vapor (without condensates) updated by physics
+  standard_name = rain_mixing_ratio
+  long_name = ratio of mass of rain water to mass of dry air plus vapor (without condensates)
   units = kg kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
 [gq0(:,:,index_of_snow_mixing_ratio_in_tracer_concentration_array)]
-  standard_name = snow_mixing_ratio_of_new_state
-  long_name = ratio of mass of snow water to mass of dry air plus vapor (without condensates) updated by physics
+  standard_name = snow_mixing_ratio
+  long_name = ratio of mass of snow water to mass of dry air plus vapor (without condensates)
   units = kg kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
 [gq0(:,:,index_of_graupel_mixing_ratio_in_tracer_concentration_array)]
-  standard_name = graupel_mixing_ratio_of_new_state
-  long_name = ratio of mass of graupel to mass of dry air plus vapor (without condensates) updated by physics
+  standard_name = graupel_mixing_ratio
+  long_name = ratio of mass of graupel to mass of dry air plus vapor (without condensates)
   units = kg kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
 [gq0(:,:,index_of_hail_mixing_ratio_in_tracer_concentration_array)]
-  standard_name = hail_mixing_ratio_of_new_state
-  long_name = ratio of mass of hail to mass of dry air plus vapor (without condensates) updated by physics
+  standard_name = hail_mixing_ratio
+  long_name = ratio of mass of hail to mass of dry air plus vapor (without condensates)
   units = kg kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
   active = ( index_of_hail_mixing_ratio_in_tracer_concentration_array > 0 )
 [gq0(:,:,index_of_mass_weighted_rime_factor_in_tracer_concentration_array)]
-  standard_name = mass_weighted_rime_factor_of_new_state
-  long_name = mass weighted rime factor updated by physics
+  standard_name = mass_weighted_rime_factor
+  long_name = mass weighted rime factor
   units = kg kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
 [gq0(:,:,index_of_mass_number_concentration_of_hygroscopic_aerosols_in_tracer_concentration_array)]
-  standard_name = mass_number_concentration_of_hygroscopic_aerosols_of_new_state
-  long_name = number concentration of water-friendly aerosols updated by physics
+  standard_name = mass_number_concentration_of_hygroscopic_aerosols
+  long_name = number concentration of water-friendly aerosols
   units = kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
   active = (index_of_mass_number_concentration_of_hygroscopic_aerosols_in_tracer_concentration_array > 0)
 [gq0(:,:,index_of_mass_number_concentration_of_nonhygroscopic_ice_nucleating_aerosols_in_tracer_concentration_array)]
-  standard_name = mass_number_concentration_of_nonhygroscopic_ice_nucleating_aerosols_of_new_state
-  long_name = number concentration of ice-friendly aerosols updated by physics
+  standard_name = mass_number_concentration_of_nonhygroscopic_ice_nucleating_aerosols
+  long_name = number concentration of ice-friendly aerosols
   units = kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
   active = (index_of_mass_number_concentration_of_nonhygroscopic_ice_nucleating_aerosols_in_tracer_concentration_array > 0)
 [gq0(:,:,index_of_mass_number_concentration_of_cloud_droplets_in_tracer_concentration_array)]
-  standard_name = mass_number_concentration_of_cloud_liquid_water_particles_in_air_of_new_state
-  long_name = number concentration of cloud droplets updated by physics
+  standard_name = mass_number_concentration_of_cloud_liquid_water_particles_in_air
+  long_name = number concentration of cloud droplets
   units = kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
   active = (index_of_mass_number_concentration_of_cloud_droplets_in_tracer_concentration_array > 0)
 [gq0(:,:,index_of_mass_number_concentration_of_cloud_ice_in_tracer_concentration_array)]
-  standard_name = mass_number_concentration_of_cloud_ice_water_crystals_in_air_of_new_state
-  long_name = number concentration of ice updated by physics
+  standard_name = mass_number_concentration_of_cloud_ice_water_crystals_in_air
+  long_name = number concentration of ice
   units = kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
 [gq0(:,:,index_of_mass_number_concentration_of_rain_in_tracer_concentration_array)]
-  standard_name = mass_number_concentration_of_rain_of_new_state
-  long_name = number concentration of rain updated by physics
+  standard_name = mass_number_concentration_of_rain
+  long_name = number concentration of rain
   units = kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
 [gq0(:,:,index_of_mass_number_concentration_of_snow_in_tracer_concentration_array)]
-  standard_name = mass_number_concentration_of_snow_of_new_state
-  long_name = number concentration of snow updated by physics
+  standard_name = mass_number_concentration_of_snow
+  long_name = number concentration of snow
   units = kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
 [gq0(:,:,index_of_mass_number_concentration_of_graupel_in_tracer_concentration_array)]
-  standard_name = mass_number_concentration_of_graupel_of_new_state
-  long_name = number concentration of graupel updated by physics
+  standard_name = mass_number_concentration_of_graupel
+  long_name = number concentration of graupel
   units = kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
+  active = (index_of_mass_number_concentration_of_graupel_in_tracer_concentration_array > 0)
 [gq0(:,:,index_of_mass_number_concentration_of_hail_in_tracer_concentration_array)]
-  standard_name = mass_number_concentration_of_hail_of_new_state
-  long_name = number concentration of hail updated by physics
+  standard_name = mass_number_concentration_of_hail
+  long_name = number concentration of hail
   units = kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
   active = ( index_of_mass_number_concentration_of_hail_in_tracer_concentration_array > 0 )
 [gq0(:,:,index_of_cloud_condensation_nuclei_number_concentration_in_tracer_concentration_array)]
-  standard_name = cloud_condensation_nuclei_number_concentration_of_new_state
-  long_name = number concentration of cloud condensation nuclei updated by physics
+  standard_name = cloud_condensation_nuclei_number_concentration
+  long_name = number concentration of cloud condensation nuclei
   units = kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
   active = ( index_of_cloud_condensation_nuclei_number_concentration_in_tracer_concentration_array > 0 )
 [gq0(:,:,index_of_activated_cloud_condensation_nuclei_number_concentration_in_tracer_concentration_array)]
-  standard_name = activated_cloud_condensation_nuclei_number_concentration_of_new_state
-  long_name = number concentration of cloud condensation nuclei updated by physics
+  standard_name = activated_cloud_condensation_nuclei_number_concentration
+  long_name = number concentration of cloud condensation nuclei
   units = kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
   active = ( index_of_activated_cloud_condensation_nuclei_number_concentration_in_tracer_concentration_array > 0 )
 [gq0(:,:,index_of_graupel_volume_in_tracer_concentration_array)]
-  standard_name = graupel_volume_of_new_state
-  long_name = graupel volume updated by physics
+  standard_name = graupel_volume
+  long_name = graupel volume
   units = m3 kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
   active = ( index_of_graupel_volume_in_tracer_concentration_array > 0 )
 [gq0(:,:,index_of_hail_volume_in_tracer_concentration_array)]
-  standard_name = hail_volume_of_new_state
-  long_name = hail volume updated by physics
+  standard_name = hail_volume
+  long_name = hail volume
   units = m3 kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
   active = ( index_of_hail_volume_in_tracer_concentration_array > 0 )
 [gq0(:,:,index_of_reflectivity_of_rain_in_tracer_concentration_array)]
-  standard_name = reflectivity_of_rain_of_new_state
-  long_name = reflectivity of rain updated by physics
+  standard_name = reflectivity_of_rain
+  long_name = reflectivity of rain
   units = m6 kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
   active = ( index_of_reflectivity_of_rain_in_tracer_concentration_array > 0 )
 [gq0(:,:,index_of_reflectivity_of_graupel_in_tracer_concentration_array)]
-  standard_name = reflectivity_of_graupel_of_new_state
-  long_name = reflectivity of graupel updated by physics
+  standard_name = reflectivity_of_graupel
+  long_name = reflectivity of graupel
   units = m6 kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
   active = ( index_of_reflectivity_of_graupel_in_tracer_concentration_array > 0 )
 [gq0(:,:,index_of_reflectivity_of_hail_in_tracer_concentration_array)]
-  standard_name = reflectivity_of_hail_of_new_state
-  long_name = reflectivity of hail updated by physics
+  standard_name = reflectivity_of_hail
+  long_name = reflectivity of hail
   units = m6 kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
   active = ( index_of_reflectivity_of_hail_in_tracer_concentration_array > 0 )
 [gq0(:,:,index_of_cloud_area_fraction_in_atmosphere_layer_in_tracer_concentration_array)]
-  standard_name = cloud_area_fraction_in_atmosphere_layer_of_new_state
-  long_name = cloud fraction updated by physics
+  standard_name = cloud_area_fraction_in_atmosphere_layer
+  long_name = cloud fraction
   units = frac
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
 [gq0(:,:,index_of_updraft_area_fraction_in_tracer_concentration_array)]
-  standard_name = updraft_area_fraction_updated_by_physics
-  long_name = convective updraft area fraction updated by physics
+  standard_name = updraft_area_fraction
+  long_name = convective updraft area fraction
   units = frac
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
   active = ( index_of_updraft_area_fraction_in_tracer_concentration_array > 0 )
 [gq0(:,:,index_of_updraft_velocity_in_tracer_concentration_array)]
-  standard_name = updraft_velocity_updated_by_physics
-  long_name = convective updraft area fraction updated by physics
+  standard_name = updraft_velocity
+  long_name = convective updraft velocity
   units = Pa s-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
   active = ( index_of_updraft_velocity_in_tracer_concentration_array > 0 )
+[gq0(:,:,index_of_turbulent_kinetic_energy_in_tracer_concentration_array)]
+  standard_name = turbulent_kinetic_energy
+  long_name = turbulent kinetic energy
+  units = J kg-1
+  dimensions = (horizontal_dimension,vertical_layer_dimension)
+  type = real
+  kind = kind_phys
+  active = ( index_of_turbulent_kinetic_energy_in_tracer_concentration_array > 0 )
+[ten_u_pbl]
+  standard_name = tendency_of_x_wind_due_to_PBL
+  long_name = tendency of x wind calculated by one physics scheme
+  units = m s-2
+  dimensions = (horizontal_dimension,vertical_layer_dimension)
+  type = real
+  kind = kind_phys
+[ten_v_pbl]
+  standard_name = tendency_of_y_wind_due_to_PBL
+  long_name = tendency of y wind calculated by one physics scheme
+  units = m s-2
+  dimensions = (horizontal_dimension,vertical_layer_dimension)
+  type = real
+  kind = kind_phys
+[ten_u_conv]
+  standard_name = tendency_of_x_wind_due_to_convection
+  long_name = tendency of x wind calculated by one physics scheme
+  units = m s-2
+  dimensions = (horizontal_dimension,vertical_layer_dimension)
+  type = real
+  kind = kind_phys
+[ten_v_conv]
+  standard_name = tendency_of_y_wind_due_to_convection
+  long_name = tendency of y wind calculated by one physics scheme
+  units = m s-2
+  dimensions = (horizontal_dimension,vertical_layer_dimension)
+  type = real
+  kind = kind_phys
+
 ########################################################################
 [ccpp-table-properties]
   name = GFS_sfcprop_type
@@ -1643,7 +1708,7 @@
   standard_name = temperature_in_surface_snow
   long_name = temperature_in_surface_snow
   units = K
-  dimensions = (horizontal_dimension, lower_bound_of_vertical_dimension_of_surface_snow:constant_zero)
+  dimensions = (horizontal_dimension, lower_bound_of_vertical_dimension_of_surface_snow:upper_bound_of_vertical_dimension_of_surface_snow)
   type = real
   kind = kind_phys
   active = (control_for_land_surface_scheme == identifier_for_noahmp_land_surface_scheme)
@@ -1659,7 +1724,7 @@
   standard_name = lwe_thickness_of_ice_in_surface_snow
   long_name = snow layer ice
   units = mm
-  dimensions = (horizontal_dimension, lower_bound_of_vertical_dimension_of_surface_snow:constant_zero)
+  dimensions = (horizontal_dimension, lower_bound_of_vertical_dimension_of_surface_snow:upper_bound_of_vertical_dimension_of_surface_snow)
   type = real
   kind = kind_phys
   active = (control_for_land_surface_scheme == identifier_for_noahmp_land_surface_scheme)
@@ -1667,7 +1732,7 @@
   standard_name = lwe_thickness_of_liquid_water_in_surface_snow
   long_name = snow layer liquid water
   units = mm
-  dimensions = (horizontal_dimension, lower_bound_of_vertical_dimension_of_surface_snow:constant_zero)
+  dimensions = (horizontal_dimension, lower_bound_of_vertical_dimension_of_surface_snow:upper_bound_of_vertical_dimension_of_surface_snow)
   type = real
   kind = kind_phys
   active = (control_for_land_surface_scheme == identifier_for_noahmp_land_surface_scheme)
@@ -2740,7 +2805,7 @@
   dimensions = (horizontal_dimension)
   type = real
   kind = kind_phys
-  active = (flag_for_surface_flux_coupling .or. do_fire_coupling .or. (flag_for_air_quality_coupling .and. .not. flag_for_surface_flux_coupling))
+  active = (flag_for_surface_flux_coupling .or. do_fire_coupling .or. (flag_for_air_quality_coupling .and. .not. flag_for_surface_flux_coupling) .or. flag_for_catchem_coupling)
 [dqsfci_cpl]
   standard_name = surface_upward_latent_heat_flux_for_coupling
   long_name = instantaneous sfc latent heat flux
@@ -2748,7 +2813,7 @@
   dimensions = (horizontal_dimension)
   type = real
   kind = kind_phys
-  active = (flag_for_surface_flux_coupling .or. do_fire_coupling .or. (flag_for_air_quality_coupling .and. .not. flag_for_surface_flux_coupling))
+  active = (flag_for_surface_flux_coupling .or. do_fire_coupling .or. (flag_for_air_quality_coupling .and. .not. flag_for_surface_flux_coupling) .or. flag_for_catchem_coupling)
 [dlwsfci_cpl]
   standard_name = surface_downwelling_longwave_flux_for_coupling
   long_name = instantaneous sfc downward lw flux
@@ -2772,7 +2837,7 @@
   dimensions = (horizontal_dimension)
   type = real
   kind = kind_phys
-  active = (flag_for_surface_flux_coupling .or. do_fire_coupling)
+  active = (flag_for_surface_flux_coupling .or. do_fire_coupling .or. flag_for_lm4_coupling)
 [dnirdfi_cpl]
   standard_name = surface_downwelling_diffuse_nir_shortwave_flux_for_coupling
   long_name = instantaneous sfc nir diff downward sw flux
@@ -2780,7 +2845,7 @@
   dimensions = (horizontal_dimension)
   type = real
   kind = kind_phys
-  active = (flag_for_surface_flux_coupling .or. do_fire_coupling)
+  active = (flag_for_surface_flux_coupling .or. do_fire_coupling .or. flag_for_lm4_coupling)
 [dvisbmi_cpl]
   standard_name = surface_downwelling_direct_uv_and_vis_shortwave_flux_for_coupling
   long_name = instantaneous sfc uv+vis beam downward sw flux
@@ -2788,7 +2853,7 @@
   dimensions = (horizontal_dimension)
   type = real
   kind = kind_phys
-  active = (flag_for_surface_flux_coupling .or. do_fire_coupling)
+  active = (flag_for_surface_flux_coupling .or. do_fire_coupling .or. flag_for_lm4_coupling)
 [dvisdfi_cpl]
   standard_name = surface_downwelling_diffuse_uv_and_vis_shortwave_flux_for_coupling
   long_name = instantaneous sfc uv+vis diff downward sw flux
@@ -2796,7 +2861,7 @@
   dimensions = (horizontal_dimension)
   type = real
   kind = kind_phys
-  active = (flag_for_surface_flux_coupling .or. do_fire_coupling)
+  active = (flag_for_surface_flux_coupling .or. do_fire_coupling .or. flag_for_lm4_coupling)
 [nlwsfci_cpl]
   standard_name = surface_net_downwelling_longwave_flux_for_coupling
   long_name = instantaneous net sfc downward lw flux
@@ -2812,7 +2877,7 @@
   dimensions = (horizontal_dimension)
   type = real
   kind = kind_phys
-  active = (flag_for_surface_flux_coupling .or. flag_for_land_coupling .or. do_fire_coupling .or. (flag_for_air_quality_coupling .and. .not. flag_for_surface_flux_coupling))
+  active = (flag_for_surface_flux_coupling .or. flag_for_land_coupling .or. do_fire_coupling .or. (flag_for_air_quality_coupling .and. .not. flag_for_surface_flux_coupling) .or. flag_for_catchem_coupling)
 [nnirbmi_cpl]
   standard_name = surface_net_downwelling_direct_nir_shortwave_flux_for_coupling
   long_name = instantaneous net nir beam sfc downward sw flux
@@ -2852,7 +2917,7 @@
   dimensions = (horizontal_dimension)
   type = real
   kind = kind_phys
-  active = (flag_for_surface_flux_coupling .or. do_fire_coupling .or. (flag_for_air_quality_coupling .and. .not. flag_for_surface_flux_coupling))
+  active = (flag_for_surface_flux_coupling .or. do_fire_coupling .or. (flag_for_air_quality_coupling .and. .not. flag_for_surface_flux_coupling) .or. flag_for_catchem_coupling)
 [q2mi_cpl]
   standard_name = specific_humidity_at_2m_for_coupling
   long_name = instantaneous Q2m
@@ -2860,7 +2925,7 @@
   dimensions = (horizontal_dimension)
   type = real
   kind = kind_phys
-  active = (flag_for_surface_flux_coupling .or. do_fire_coupling .or. (flag_for_air_quality_coupling .and. .not. flag_for_surface_flux_coupling))
+  active = (flag_for_surface_flux_coupling .or. do_fire_coupling .or. (flag_for_air_quality_coupling .and. .not. flag_for_surface_flux_coupling) .or. flag_for_catchem_coupling)
 [u10mi_cpl]
   standard_name = x_wind_at_10m_for_coupling
   long_name = instantaneous U10m
@@ -2868,7 +2933,7 @@
   dimensions = (horizontal_dimension)
   type = real
   kind = kind_phys
-  active = (flag_for_surface_flux_coupling .or. flag_for_chemistry_coupling .or. flag_for_ocean_wave_coupling)
+  active = (flag_for_surface_flux_coupling .or. flag_for_chemistry_coupling .or. flag_for_ocean_wave_coupling .or. do_fire_coupling)
 [v10mi_cpl]
   standard_name = y_wind_at_10m_for_coupling
   long_name = instantaneous V10m
@@ -2876,7 +2941,7 @@
   dimensions = (horizontal_dimension)
   type = real
   kind = kind_phys
-  active = (flag_for_surface_flux_coupling .or. flag_for_chemistry_coupling .or. flag_for_ocean_wave_coupling)
+  active = (flag_for_surface_flux_coupling .or. flag_for_chemistry_coupling .or. flag_for_ocean_wave_coupling .or. do_fire_coupling)
 [tsfci_cpl]
   standard_name = surface_skin_temperature_for_coupling
   long_name = instantaneous sfc temperature
@@ -2892,7 +2957,7 @@
   dimensions = (horizontal_dimension)
   type = real
   kind = kind_phys
-  active = (flag_for_surface_flux_coupling .or. flag_for_land_coupling .or. do_fire_coupling .or. (flag_for_air_quality_coupling .and. .not. flag_for_surface_flux_coupling))
+  active = (flag_for_surface_flux_coupling .or. flag_for_land_coupling .or. do_fire_coupling .or. (flag_for_air_quality_coupling .and. .not. flag_for_surface_flux_coupling) .or. flag_for_catchem_coupling)
 [ulwsfcin_cpl]
   standard_name = surface_upwelling_longwave_flux_from_coupled_process
   long_name = surface upwelling LW flux for coupling
@@ -3236,25 +3301,17 @@
   type = real
   kind = kind_phys
   active = (do_smoke_coupling)
-[smoke_ext]
-  standard_name = extinction_coefficient_in_air_due_to_smoke
-  long_name = extinction coefficient in air due to smoke
-  units = various
-  dimensions = (horizontal_dimension,vertical_layer_dimension)
-  type = real
-  kind = kind_phys
-  active = (do_smoke_coupling)
-[dust_ext]
-  standard_name = extinction_coefficient_in_air_due_to_dust
-  long_name = extinction coefficient in air due to dust
-  units = various
-  dimensions = (horizontal_dimension,vertical_layer_dimension)
-  type = real
-  kind = kind_phys
-  active = (do_smoke_coupling)
 [chem3d]
   standard_name = chem3d_mynn_pbl_transport
   long_name = mynn pbl transport of smoke and dust
+  units = various
+  dimensions = (horizontal_dimension,vertical_layer_dimension,number_of_chemical_species_vertically_mixed)
+  type = real
+  kind = kind_phys
+  active = (do_smoke_coupling)
+[settle3d]
+  standard_name = settle3d_mynn_pbl_transport
+  long_name = settling of smoke and dust
   units = various
   dimensions = (horizontal_dimension,vertical_layer_dimension,number_of_chemical_species_vertically_mixed)
   type = real
@@ -3357,7 +3414,7 @@
   kind = kind_phys
   active = (flag_for_chemistry_coupling)
 [qci_conv]
-  standard_name = convective_cloud_condesate_after_rainout
+  standard_name = convective_cloud_condensate_after_rainout
   long_name = convective cloud condesate after rainout
   units = kg kg-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
@@ -3371,7 +3428,7 @@
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
-  active = (flag_for_chemistry_coupling)
+  active = (flag_for_chemistry_coupling .or. flag_for_using_mixed_layer_model_in_TKE_EDMF_PBL)
 [pfl_lsan]
   standard_name = liquid_flux_due_to_large_scale_precipitation
   long_name = instantaneous 3D flux of liquid water from nonconvective precipitation
@@ -3379,7 +3436,7 @@
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
-  active = (flag_for_chemistry_coupling)
+  active = (flag_for_chemistry_coupling .or. flag_for_using_mixed_layer_model_in_TKE_EDMF_PBL)
 [htrlw]
   standard_name = updated_tendency_of_air_temperature_due_to_longwave_heating_on_physics_timestep
   long_name = total sky longwave heating rate on physics time step
@@ -3429,7 +3486,7 @@
   kind = kind_phys
   active = (do_cdeps_inline)
 [mask_dat]
-  standard_name = land_sea_mask_from_data 
+  standard_name = land_sea_mask_from_data
   long_name = landmask
   units = flag
   dimensions = (horizontal_dimension)
@@ -3494,12 +3551,6 @@
   units = count
   dimensions = ()
   type = integer
-[nthreads]
-  standard_name = number_of_openmp_threads
-  long_name = number of OpenMP threads available for physics schemes
-  units = count
-  dimensions = ()
-  type = integer
 [nlunit]
   standard_name = iounit_of_namelist
   long_name = fortran unit number for file opens
@@ -3532,7 +3583,7 @@
   units = none
   dimensions = (number_of_lines_in_internal_namelist)
   type = character
-  kind = len=256
+  kind = len=:
 [logunit]
   standard_name = iounit_of_log
   long_name = fortran unit number for logfile
@@ -3659,12 +3710,14 @@
   units = Pa
   dimensions = (vertical_interface_dimension)
   type = real
+  kind = kind_phys
 [bk]
   standard_name = sigma_pressure_hybrid_coordinate_b_coefficient
   long_name = b parameter for sigma pressure level calculations
   units = none
   dimensions = (vertical_interface_dimension)
   type = real
+  kind = kind_phys
 [levsp1]
   standard_name = vertical_interface_dimension
   long_name = number of vertical levels plus one
@@ -3689,58 +3742,10 @@
   units = count
   dimensions = ()
   type = integer
-[nblks]
-  standard_name = ccpp_block_count
-  long_name = for explicit data blocking: number of blocks
-  units = count
-  dimensions = ()
-  type = integer
-[blksz]
-  standard_name = ccpp_block_sizes
-  long_name = for explicit data blocking: block sizes of all blocks
-  units = count
-  dimensions = (ccpp_block_count)
-  type = integer
-[blksz(ccpp_block_number)]
-  standard_name = horizontal_loop_extent
-  long_name = horizontal loop extent
-  units = count
-  dimensions = ()
-  type = integer
 [ncols]
   standard_name = horizontal_dimension
   long_name = horizontal dimension
   units = count
-  dimensions = ()
-  type = integer
-[nchunks]
-  standard_name = ccpp_chunk_extent
-  long_name = number of chunks of array data used in run phase
-  units = count
-  dimensions = ()
-  type = integer
-[chunk_begin]
-  standard_name = horizontal_loop_begin_all_chunks
-  long_name = first index for horizontal loop extent in run phase
-  units = index
-  dimensions = (ccpp_chunk_extent)
-  type = integer
-[chunk_begin(ccpp_chunk_number)]
-  standard_name = horizontal_loop_begin
-  long_name = first index for horizontal loop extent in run phase
-  units = index
-  dimensions = ()
-  type = integer
-[chunk_end]
-  standard_name = horizontal_loop_end_all_chunks
-  long_name = last index for horizontal loop extent in run phase
-  units = index
-  dimensions = (ccpp_chunk_extent)
-  type = integer
-[chunk_end(ccpp_chunk_number)]
-  standard_name = horizontal_loop_end
-  long_name = last index for horizontal loop extent in run phase
-  units = index
   dimensions = ()
   type = integer
 [dycore_active]
@@ -3803,6 +3808,12 @@
   units = flag
   dimensions = ()
   type = logical
+[cplcat]
+  standard_name = flag_for_catchem_coupling
+  long_name = flag controlling cplcat collection (default off)
+  units = flag
+  dimensions = ()
+  type = logical
 [cplchm]
   standard_name = flag_for_chemistry_coupling
   long_name = flag controlling cplchm collection (default off)
@@ -3815,6 +3826,12 @@
   units = flag
   dimensions = ()
   type = logical
+[cpllm4]
+  standard_name = flag_for_lm4_coupling
+  long_name = flag controlling cpllm4 collection (default off)
+  units = flag
+  dimensions = ()
+  type = logical  
 [cpllnd2atm]
   standard_name = flag_for_one_way_land_coupling_to_atmosphere
   long_name = flag controlling land coupling to the atmosphere (default off)
@@ -3830,18 +3847,6 @@
 [cpl_fire]
   standard_name = do_fire_coupling
   long_name = flag controlling fire_behavior collection (default off)
-  units = flag
-  dimensions = ()
-  type = logical
-[cpl_imp_mrg]
-  standard_name = flag_for_merging_imported_data
-  long_name = flag controlling cpl_imp_mrg for imported data (default off)
-  units = flag
-  dimensions = ()
-  type = logical
-[cpl_imp_dbg]
-  standard_name = flag_for_debugging_merged_imported_data
-  long_name = flag controlling cpl_imp_dbg for imported data (default off)
   units = flag
   dimensions = ()
   type = logical
@@ -3921,16 +3926,82 @@
   units = none
   dimensions = (4)
   type = integer
+[tend_opt_swrad]
+  standard_name = control_for_application_method_of_shortwave_radiation_tendencies
+  long_name = control for application method of shortwave radiation tendencies
+  units = 1
+  dimensions = ()
+  type = integer
+[tend_opt_lwrad]
+  standard_name = control_for_application_method_of_longwave_radiation_tendencies
+  long_name = control for application method of longwave radiation tendencies
+  units = 1
+  dimensions = ()
+  type = integer
+[tend_opt_rad_scaler]
+  standard_name = control_for_application_method_of_radiation_timescaler_tendencies
+  long_name = control for application method of radiation timescaler tendencies
+  units = 1
+  dimensions = ()
+  type = integer
+[tend_opt_surface]
+  standard_name = control_for_application_method_of_surface_scheme_tendencies
+  long_name = control for application method of surface scheme tendencies
+  units = 1
+  dimensions = ()
+  type = integer
+[tend_opt_pbl]
+  standard_name = control_for_application_method_of_planetary_boundary_layer_tendencies
+  long_name = control for application method of planetary boundary layer tendencies
+  units = 1
+  dimensions = ()
+  type = integer
+[tend_opt_gwd]
+  standard_name = control_for_application_method_of_gravity_wave_drag_tendencies
+  long_name = control for application method of gravity wave drag tendencies
+  units = 1
+  dimensions = ()
+  type = integer
+[tend_opt_photochem]
+  standard_name = control_for_application_method_of_photochemistry_tendencies
+  long_name = control for application method of photochemistry tendencies
+  units = 1
+  dimensions = ()
+  type = integer
+[tend_opt_deep_conv]
+  standard_name = control_for_application_method_of_deep_convection_tendencies
+  long_name = control for application method of deep convection tendencies
+  units = 1
+  dimensions = ()
+  type = integer
+[tend_opt_shal_conv]
+  standard_name = control_for_application_method_of_shallow_convection_tendencies
+  long_name = control for application method of shallow convection tendencies
+  units = 1
+  dimensions = ()
+  type = integer
+[tend_opt_mp]
+  standard_name = control_for_application_method_of_microphysics_tendencies
+  long_name = control for application method of microphysics tendencies
+  units = 1
+  dimensions = ()
+  type = integer
+[tend_opt_stoch]
+  standard_name = control_for_application_method_of_stochastic_physics_tendencies
+  long_name = control for application method of stochastic physics tendencies
+  units = 1
+  dimensions = ()
+  type = integer
 [nsswr]
   standard_name = number_of_timesteps_between_shortwave_radiation_calls
   long_name = number of timesteps between shortwave radiation calls
-  units =
+  units = count
   dimensions = ()
   type = integer
 [nslwr]
   standard_name = number_of_timesteps_between_longwave_radiation_calls
   long_name = number of timesteps between longwave radiation calls
-  units =
+  units = count
   dimensions = ()
   type = integer
 [fhswr]
@@ -4504,6 +4575,30 @@
   units = flag
   dimensions = ()
   type = integer
+[is_init_sw_gas_optics]
+  standard_name = flag_for_rrmtgp_sw_gas_optics_initialization
+  long_name = flag carrying scheme initialization status
+  units = flag
+  dimensions = ()
+  type = logical
+[is_init_sw_cloud_optics]
+  standard_name = flag_for_rrmtgp_sw_cloud_optics_initialization
+  long_name = flag carrying scheme initialization status
+  units = flag
+  dimensions = ()
+  type = logical
+[is_init_lw_gas_optics]
+  standard_name = flag_for_rrmtgp_lw_gas_optics_initialization
+  long_name = flag carrying scheme initialization status
+  units = flag
+  dimensions = ()
+  type = logical
+[is_init_lw_cloud_optics]
+  standard_name = flag_for_rrmtgp_lw_cloud_optics_initialization
+  long_name = flag carrying scheme initialization status
+  units = flag
+  dimensions = ()
+  type = logical
 [convert_dry_rho]
   standard_name = flag_for_converting_hydrometeors_from_moist_to_dry_air
   long_name = flag for converting hydrometeors from moist to dry air
@@ -4543,18 +4638,6 @@
 [imp_physics_wsm6]
   standard_name = identifier_for_wsm6_microphysics_scheme
   long_name = choice of WSM6 microphysics scheme
-  units = flag
-  dimensions = ()
-  type = integer
-[imp_physics_zhao_carr]
-  standard_name = identifier_for_zhao_carr_microphysics_scheme
-  long_name = choice of Zhao-Carr microphysics scheme
-  units = flag
-  dimensions = ()
-  type = integer
-[imp_physics_zhao_carr_pdf]
-  standard_name = identifier_for_zhao_carr_pdf_microphysics_scheme
-  long_name = choice of Zhao-Carr microphysics scheme with PDF clouds
   units = flag
   dimensions = ()
   type = integer
@@ -4636,6 +4719,7 @@
   units = km
   dimensions = ()
   type = real
+  kind = kind_phys
 [psautco]
   standard_name = autoconversion_to_snow_coefficient
   long_name = auto conversion coeff from ice to snow
@@ -4686,7 +4770,7 @@
   type = real
   kind = kind_phys
 [seed0]
-  standard_name = seed_random_numbers_RAS
+  standard_name = seed_random_numbers
   long_name = random number seed for the RAS scheme
   units = none
   dimensions = ()
@@ -5126,14 +5210,20 @@
   units = count
   dimensions = ()
   type = integer
-[tempo_cfg]
+[tempo_cfgs]
   standard_name = configuration_for_TEMPO_microphysics
   long_name = configuration information for TEMPO microphysics
   units = mixed
   dimensions = ()
-  type = ty_tempo_cfg
+  type = ty_tempo_cfgs
 [thompson_mp_is_init]
   standard_name = flag_for_thompson_mp_scheme_initialization
+  long_name = flag carrying scheme initialization status
+  units = flag
+  dimensions = ()
+  type = logical
+[tempo_mp_is_init]
+  standard_name = flag_for_tempo_mp_scheme_initialization
   long_name = flag carrying scheme initialization status
   units = flag
   dimensions = ()
@@ -5760,7 +5850,7 @@
 [shcnvcw]
   standard_name = flag_for_saving_shallow_convective_cloud_area_fraction
   long_name = flag for shallow convective cloud
-  units =
+  units = flag
   dimensions = ()
   type = logical
 [redrag]
@@ -5824,7 +5914,7 @@
   dimensions = ()
   type = logical
 [random_clds]
-  standard_name = flag_for_random_clouds_for_RAS
+  standard_name = flag_for_random_clouds
   long_name = flag for using random clouds with the RAS scheme
   units = flag
   dimensions = ()
@@ -5890,7 +5980,7 @@
   dimensions = ()
   type = integer
 [imfdeepcnv_samf]
-  standard_name = identifer_for_scale_aware_mass_flux_deep_convection
+  standard_name = identifier_for_scale_aware_mass_flux_deep_convection
   long_name = flag for SAMF deep convection scheme
   units = flag
   dimensions = ()
@@ -5982,6 +6072,34 @@
   dimensions = ()
   type = real
   kind = kind_phys
+[lbb1]
+  standard_name = tuning_parameter_for_updraft_velocity_entrainment_term
+  long_name = tuning parameter for updraft velocity entrainment term
+  units = 1
+  dimensions = ()
+  type = real
+  kind = kind_phys
+[lbb2]
+  standard_name = tuning_parameter_for_updraft_velocity_buoyancy_term
+  long_name = tuning parameter for updraft velocity buoyancy term
+  units = 1
+  dimensions = ()
+  type = real
+  kind = kind_phys
+[lbb3]
+  standard_name = tuning_parameter_for_updraft_velocity_shear_term
+  long_name = tuning parameter for updraft velocity shear term
+  units = 1
+  dimensions = ()
+  type = real
+  kind = kind_phys
+[dt_decay]
+  standard_name = tuning_parameter_for_updraft_decay_time
+  long_name = tuning parameter for updraft decay time
+  units = 1
+  dimensions = ()
+  type = real
+  kind = kind_phys
 [sigmab_coldstart]
   standard_name = flag_to_cold_start_for_sigmab_init
   long_name = flag to cold start for sigmab initialization
@@ -6006,6 +6124,12 @@
   units = none
   dimensions = ()
   type = integer
+[mlm]
+  standard_name = flag_for_using_mixed_layer_model_in_TKE_EDMF_PBL
+  long_name = flag for mixed-layer model in TKE-EDMF PBL scheme
+  units = none
+  dimensions = ()
+  type = logical
 [conv_cf_opt]
   standard_name = option_for_convection_scheme_cloud_fraction_computation
   long_name = option for convection scheme cloud fraction computation
@@ -6699,19 +6823,19 @@
   dimensions = ()
   type = integer
 [index_of_process_dcnv]
-  standard_name = index_of_deep_convection_process_process_in_cumulative_change_index
+  standard_name = index_of_deep_convection_process_in_cumulative_change_index
   long_name = index of deep convection process in second dimension of array cumulative change index
   units = index
   dimensions = ()
   type = integer
 [index_of_process_scnv]
-  standard_name = index_of_shallow_convection_process_process_in_cumulative_change_index
+  standard_name = index_of_shallow_convection_process_in_cumulative_change_index
   long_name = index of shallow convection process in second dimension of array cumulative change index
   units = index
   dimensions = ()
   type = integer
 [index_of_process_mp]
-  standard_name = index_of_microphysics_process_process_in_cumulative_change_index
+  standard_name = index_of_microphysics_process_in_cumulative_change_index
   long_name = index of microphysics transport process in second dimension of array cumulative change index
   units = index
   dimensions = ()
@@ -6820,7 +6944,7 @@
   type = integer
 [index_of_y_wind]
   standard_name = index_of_y_wind_in_cumulative_change_index
-  long_name = index of x-wind in first dimension of array cumulative change index
+  long_name = index of y-wind in first dimension of array cumulative change index
   units = index
   dimensions = ()
   type = integer
@@ -6836,6 +6960,29 @@
   units = index
   dimensions = ()
   type = integer
+### IVAI
+[ntno2]
+  standard_name = index_for_no2_chemical_tracer_in_tracer_concentration_array
+  long_name = tracer index for coupled AQM/CMAQ NO2 chemical tracer
+  units = index
+  dimensions = ()
+  type = integer
+##  active = (flag_for_air_quality_coupling .and. flag_for_canopy_option)
+[ntno]
+  standard_name = index_for_no_chemical_tracer_in_tracer_concentration_array
+  long_name = tracer index for coupled AQM/CMAQ NO chemical tracer
+  units = index
+  dimensions = ()
+  type = integer
+##  active = (flag_for_air_quality_coupling .and. flag_for_canopy_option)
+[nto3]
+  standard_name = index_for_ozone_chemical_tracer_in_tracer_concentration_array
+  long_name = tracer index for coupled AQM/CMAQ ozone chemical tracer
+  units = index
+  dimensions = ()
+  type = integer
+##  active = (flag_for_air_quality_coupling .and. flag_for_canopy_option)
+### IVAI
 [ntcw]
   standard_name = index_of_cloud_liquid_water_mixing_ratio_in_tracer_concentration_array
   long_name = tracer index for cloud condensate (or liquid water)
@@ -7454,43 +7601,43 @@
 [nT2delt]
   standard_name = index_of_air_temperature_two_timesteps_back_in_xyz_dimensioned_restart_array
   long_name = the index of air temperature two timesteps back in phy f3d
-  units =
+  units = index
   dimensions = ()
   type = integer
 [nTdelt]
   standard_name = index_of_air_temperature_on_previous_timestep_in_xyz_dimensioned_restart_array
   long_name = the index of air temperature at previous timestep in phy f3d
-  units =
+  units = index
   dimensions = ()
   type = integer
 [nqv2delt]
   standard_name = index_of_specific_humidity_two_timesteps_back_in_xyz_dimensioned_restart_array
   long_name = the index of specific humidity two timesteps back in phy f3d
-  units =
+  units = index
   dimensions = ()
   type = integer
 [nqvdelt]
   standard_name = index_of_specific_humidity_on_previous_timestep_in_xyz_dimensioned_restart_array
   long_name = the index of specific humidity at previous timestep in phy f3d
-  units =
+  units = index
   dimensions = ()
   type = integer
 [nps2delt]
   standard_name = index_of_surface_air_pressure_two_timesteps_back_in_xyz_dimensioned_tracer_array
   long_name = the index of surface air pressure two timesteps back in phy f2d
-  units =
+  units = index
   dimensions = ()
   type = integer
 [npsdelt]
   standard_name = index_of_surface_air_pressure_on_previous_timestep_in_xyz_dimensioned_restart_array
   long_name = the index of surface air pressure at previous timestep in phy f2d
-  units =
+  units = index
   dimensions = ()
   type = integer
 [ncnvwind]
   standard_name = index_of_enhancement_to_wind_speed_at_surface_adjacent_layer_due_to_convection_in_xy_dimensioned_restart_array
   long_name = the index of surface wind enhancement due to convection in phy f2d
-  units =
+  units = index
   dimensions = ()
   type = integer
 [debug]
@@ -7518,7 +7665,7 @@
   dimensions = ()
   type = integer
 [oz_coeff]
-  standard_name = number_of_coefficients_in_ozone_data
+  standard_name = number_of_coefficients_in_ozone_forcing_data
   long_name = number of coefficients in ozone forcing data
   units = count
   dimensions = ()
@@ -7828,9 +7975,21 @@
   units = flag
   dimensions = ()
   type = integer
-[bl_mynn_output]
-  standard_name = control_for_additional_diagnostics_in_mellor_yamada_nakanishi_niino_pbl_scheme
-  long_name = flag initialize and output extra 3D variables
+[bl_mynn_mixscalars]
+  standard_name = control_for_additional_scalars_mixing_in_mellor_yamada_nakanishi_niino_pbl_scheme
+  long_name = flag to activate mixing of additional scalars
+  units = flag
+  dimensions = ()
+  type = integer
+[bl_mynn_mixaerosols]
+  standard_name = control_for_aerosols_mixing_in_mellor_yamada_nakanishi_niino_pbl_scheme
+  long_name = flag to activate mixing of aerosols
+  units = flag
+  dimensions = ()
+  type = integer
+[bl_mynn_mixnumcon]
+  standard_name = control_for_number_concentrations_mixing_in_mellor_yamada_nakanishi_niino_pbl_scheme
+  long_name = flag to activate mixing of number concentrations
   units = flag
   dimensions = ()
   type = integer
@@ -7840,6 +7999,31 @@
   units = 1
   dimensions = ()
   type = real
+  kind = kind_phys
+[bl_mynn_edmf_dd]
+  standard_name = control_for_downdrafts_in_mellor_yamada_nakanishi_niino_pbl_scheme
+  long_name = flag to activate downdrafts
+  units = flag
+  dimensions = ()
+  type = integer
+[bl_mynn_ess]
+  standard_name = control_for_effective_static_stability_in_mellor_yamada_nakanishi_niino_pbl_scheme
+  long_name = flag to determine which ess function to use
+  units = flag
+  dimensions = ()
+  type = integer
+[bl_mynn_diags2d]
+  standard_name = control_for_additional_2d_diagnostics_in_mellor_yamada_nakanishi_niino_pbl_scheme
+  long_name = flag initialize and output extra mynn 2d diagnostic variables
+  units = flag
+  dimensions = ()
+  type = integer
+[bl_mynn_diags3d]
+  standard_name = control_for_additional_3d_diagnostics_in_mellor_yamada_nakanishi_niino_pbl_scheme
+  long_name = flag initialize and output extra mynn 3d diagnostic variables
+  units = flag
+  dimensions = ()
+  type = integer
 [icloud_bl]
   standard_name = control_for_sgs_cloud_radiation_coupling_in_mellor_yamamda_nakanishi_niino_pbl_scheme
   long_name = flag for coupling sgs clouds to radiation
@@ -8055,6 +8239,7 @@
   units = count
   dimensions = ()
   type = integer
+
 ########################################################################
 [ccpp-table-properties]
   name = GFS_grid_type
@@ -8324,7 +8509,7 @@
   standard_name = ozone_forcing
   long_name = ozone forcing data
   units = mixed
-  dimensions = (horizontal_dimension,vertical_dimension_of_ozone_forcing_data,number_of_coefficients_in_ozone_data)
+  dimensions = (horizontal_dimension,vertical_dimension_of_ozone_forcing_data,number_of_coefficients_in_ozone_forcing_data)
   type = real
   kind = kind_phys
 [h2opl]
@@ -8631,7 +8816,7 @@
   kind = kind_phys
   active = (control_for_deep_convection_scheme == identifier_for_grell_freitas_deep_convection .or. control_for_deep_convection_scheme == identifier_for_c3_deep_convection .or. control_for_deep_convection_scheme == identifier_for_new_tiedtke_deep_convection)
 [forceq]
-  standard_name = tendendy_of_specific_humidity_due_to_nonphysics
+  standard_name = tendency_of_specific_humidity_due_to_nonphysics
   long_name = moisture tendency due to dynamics only
   units = kg kg-1 s-1
   dimensions = (horizontal_dimension,vertical_layer_dimension)
@@ -8653,7 +8838,7 @@
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
-  active = (control_for_deep_convection_scheme == identifier_for_grell_freitas_deep_convection .or. control_for_deep_convection_scheme == identifier_for_c3_deep_convection .or. control_for_deep_convection_scheme == identifier_for_new_tiedtke_deep_convection .or. control_for_deep_convection_scheme == identifer_for_scale_aware_mass_flux_deep_convection .or. control_for_shallow_convection_scheme == identifier_for_scale_aware_mass_flux_shallow_convection .or. control_for_shallow_convection_scheme == identifier_for_c3_shallow_convection)
+  active = (control_for_deep_convection_scheme == identifier_for_grell_freitas_deep_convection .or. control_for_deep_convection_scheme == identifier_for_c3_deep_convection .or. control_for_deep_convection_scheme == identifier_for_new_tiedtke_deep_convection .or. control_for_deep_convection_scheme == identifier_for_scale_aware_mass_flux_deep_convection .or. control_for_shallow_convection_scheme == identifier_for_scale_aware_mass_flux_shallow_convection .or. control_for_shallow_convection_scheme == identifier_for_c3_shallow_convection)
 [cactiv]
   standard_name = counter_for_grell_freitas_convection
   long_name = convective activity memory
@@ -8855,7 +9040,7 @@
 [cap_suppress]
   standard_name = radar_derived_convection_suppression
   long_name = radar-derived convection suppression
-  units = unitless
+  units = none
   dimensions = (horizontal_dimension,number_of_radar_derived_temperature_or_convection_suppression_intervals)
   type = real
   kind = kind_phys
@@ -9928,6 +10113,22 @@
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
+[dkt_can]
+  standard_name = atmosphere_heat_diffusivity_in_canopy
+  long_name = atmospheric heat diffusivity in canopy
+  units = m2 s-1
+  dimensions = (horizontal_dimension,vertical_layer_dimension)
+  type = real
+  kind = kind_phys
+  active = (flag_for_air_quality_coupling .and. flag_for_canopy_option)
+[dku_can]
+  standard_name = atmosphere_momentum_diffusivity_in_canopy
+  long_name = atmospheric momentum diffusivity in canopy
+  units = m2 s-1
+  dimensions = (horizontal_dimension,vertical_layer_dimension)
+  type = real
+  kind = kind_phys
+  active = (flag_for_air_quality_coupling .and. flag_for_canopy_option)
 [cldfra]
   standard_name = instantaneous_3d_cloud_fraction
   long_name = instantaneous 3D cloud fraction for all MPs
@@ -9984,7 +10185,7 @@
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
-  active = (flag_for_mellor_yamada_nakanishi_niino_pbl_scheme .and. (control_for_additional_diagnostics_in_mellor_yamada_nakanishi_niino_pbl_scheme .ne. 0))
+  active = (flag_for_mellor_yamada_nakanishi_niino_pbl_scheme .and. (control_for_additional_3d_diagnostics_in_mellor_yamada_nakanishi_niino_pbl_scheme .ne. 0))
 [edmf_w]
   standard_name = emdf_updraft_vertical_velocity
   long_name = updraft vertical velocity from mass flux scheme
@@ -9992,7 +10193,7 @@
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
-  active = (flag_for_mellor_yamada_nakanishi_niino_pbl_scheme .and. (control_for_additional_diagnostics_in_mellor_yamada_nakanishi_niino_pbl_scheme .ne. 0))
+  active = (flag_for_mellor_yamada_nakanishi_niino_pbl_scheme .and. (control_for_additional_3d_diagnostics_in_mellor_yamada_nakanishi_niino_pbl_scheme .ne. 0))
 [edmf_qt]
   standard_name = emdf_updraft_total_water
   long_name = updraft total water from mass flux scheme
@@ -10000,7 +10201,7 @@
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
-  active = (flag_for_mellor_yamada_nakanishi_niino_pbl_scheme .and. (control_for_additional_diagnostics_in_mellor_yamada_nakanishi_niino_pbl_scheme .ne. 0))
+  active = (flag_for_mellor_yamada_nakanishi_niino_pbl_scheme .and. (control_for_additional_3d_diagnostics_in_mellor_yamada_nakanishi_niino_pbl_scheme .ne. 0))
 [edmf_thl]
   standard_name = emdf_updraft_theta_l
   long_name = updraft theta-l from mass flux scheme
@@ -10008,7 +10209,7 @@
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
-  active = (flag_for_mellor_yamada_nakanishi_niino_pbl_scheme .and. (control_for_additional_diagnostics_in_mellor_yamada_nakanishi_niino_pbl_scheme .ne. 0))
+  active = (flag_for_mellor_yamada_nakanishi_niino_pbl_scheme .and. (control_for_additional_3d_diagnostics_in_mellor_yamada_nakanishi_niino_pbl_scheme .ne. 0))
 [edmf_ent]
   standard_name = emdf_updraft_entrainment_rate
   long_name = updraft entranment rate from mass flux scheme
@@ -10016,7 +10217,7 @@
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
-  active = (flag_for_mellor_yamada_nakanishi_niino_pbl_scheme .and. (control_for_additional_diagnostics_in_mellor_yamada_nakanishi_niino_pbl_scheme .ne. 0))
+  active = (flag_for_mellor_yamada_nakanishi_niino_pbl_scheme .and. (control_for_additional_3d_diagnostics_in_mellor_yamada_nakanishi_niino_pbl_scheme .ne. 0))
 [edmf_qc]
   standard_name = emdf_updraft_cloud_water
   long_name = updraft cloud water from mass flux scheme
@@ -10024,7 +10225,7 @@
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
-  active = (flag_for_mellor_yamada_nakanishi_niino_pbl_scheme .and. (control_for_additional_diagnostics_in_mellor_yamada_nakanishi_niino_pbl_scheme .ne. 0))
+  active = (flag_for_mellor_yamada_nakanishi_niino_pbl_scheme .and. (control_for_additional_3d_diagnostics_in_mellor_yamada_nakanishi_niino_pbl_scheme .ne. 0))
 [sub_thl]
   standard_name = theta_subsidence_tendency
   long_name = updraft theta subsidence tendency
@@ -10032,7 +10233,7 @@
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
-  active = (flag_for_mellor_yamada_nakanishi_niino_pbl_scheme .and. (control_for_additional_diagnostics_in_mellor_yamada_nakanishi_niino_pbl_scheme .ne. 0))
+  active = (flag_for_mellor_yamada_nakanishi_niino_pbl_scheme .and. (control_for_additional_3d_diagnostics_in_mellor_yamada_nakanishi_niino_pbl_scheme .ne. 0))
 [sub_sqv]
   standard_name = water_vapor_subsidence_tendency
   long_name = updraft water vapor subsidence tendency
@@ -10040,7 +10241,7 @@
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
-  active = (flag_for_mellor_yamada_nakanishi_niino_pbl_scheme .and. (control_for_additional_diagnostics_in_mellor_yamada_nakanishi_niino_pbl_scheme .ne. 0))
+  active = (flag_for_mellor_yamada_nakanishi_niino_pbl_scheme .and. (control_for_additional_3d_diagnostics_in_mellor_yamada_nakanishi_niino_pbl_scheme .ne. 0))
 [det_thl]
   standard_name = theta_detrainment_tendency
   long_name = updraft theta detrainment tendency
@@ -10048,7 +10249,7 @@
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
-  active = (flag_for_mellor_yamada_nakanishi_niino_pbl_scheme .and. (control_for_additional_diagnostics_in_mellor_yamada_nakanishi_niino_pbl_scheme .ne. 0))
+  active = (flag_for_mellor_yamada_nakanishi_niino_pbl_scheme .and. (control_for_additional_3d_diagnostics_in_mellor_yamada_nakanishi_niino_pbl_scheme .ne. 0))
 [det_sqv]
   standard_name = water_vapor_detrainment_tendency
   long_name = updraft water vapor detrainment tendency
@@ -10056,7 +10257,79 @@
   dimensions = (horizontal_dimension,vertical_layer_dimension)
   type = real
   kind = kind_phys
-  active = (flag_for_mellor_yamada_nakanishi_niino_pbl_scheme .and. (control_for_additional_diagnostics_in_mellor_yamada_nakanishi_niino_pbl_scheme .ne. 0))
+  active = (flag_for_mellor_yamada_nakanishi_niino_pbl_scheme .and. (control_for_additional_3d_diagnostics_in_mellor_yamada_nakanishi_niino_pbl_scheme .ne. 0))
+[lwp_bl]
+  standard_name = liquid_water_path_from_mellor_yamada_nakanishi_niino_pbl_scheme
+  long_name = liquid water path from pbl scheme
+  units = kg m-2
+  dimensions = (horizontal_dimension)
+  type = real
+  kind = kind_phys
+  active = (flag_for_mellor_yamada_nakanishi_niino_pbl_scheme .and. (control_for_additional_2d_diagnostics_in_mellor_yamada_nakanishi_niino_pbl_scheme .ne. 0))
+[iwp_bl]
+  standard_name = ice_water_path_from_mellor_yamada_nakanishi_niino_pbl_scheme
+  long_name = ice water path from pbl scheme
+  units = kg m-2
+  dimensions = (horizontal_dimension)
+  type = real
+  kind = kind_phys
+  active = (flag_for_mellor_yamada_nakanishi_niino_pbl_scheme .and. (control_for_additional_2d_diagnostics_in_mellor_yamada_nakanishi_niino_pbl_scheme .ne. 0))
+[swp_bl]
+  standard_name = snow_water_path_from_mellor_yamada_nakanishi_niino_pbl_scheme
+  long_name = snow water path from pbl scheme
+  units = kg m-2
+  dimensions = (horizontal_dimension)
+  type = real
+  kind = kind_phys
+  active = (flag_for_mellor_yamada_nakanishi_niino_pbl_scheme .and. (control_for_additional_2d_diagnostics_in_mellor_yamada_nakanishi_niino_pbl_scheme .ne. 0))
+[cldceil]
+  standard_name = cloud_ceiling
+  long_name = cloud ceiling
+  units = m
+  dimensions = (horizontal_dimension)
+  type = real
+  kind = kind_phys
+  active = (flag_for_mellor_yamada_nakanishi_niino_pbl_scheme .and. (control_for_additional_2d_diagnostics_in_mellor_yamada_nakanishi_niino_pbl_scheme .ne. 0))
+[wspd10]
+  standard_name = wind_speed_at_10m
+  long_name = wind speed at 10m
+  units = m s-1
+  dimensions = (horizontal_dimension)
+  type = real
+  kind = kind_phys
+  active = (flag_for_mellor_yamada_nakanishi_niino_pbl_scheme .and. (control_for_additional_2d_diagnostics_in_mellor_yamada_nakanishi_niino_pbl_scheme > 1))
+[wspd80]
+  standard_name = wind_speed_at_80m
+  long_name = wind speed at 80m
+  units = m s-1
+  dimensions = (horizontal_dimension)
+  type = real
+  kind = kind_phys
+  active = (flag_for_mellor_yamada_nakanishi_niino_pbl_scheme .and. (control_for_additional_2d_diagnostics_in_mellor_yamada_nakanishi_niino_pbl_scheme > 1))
+[wspd160]
+  standard_name = wind_speed_at_160m
+  long_name = wind speed at 160m
+  units = m s-1
+  dimensions = (horizontal_dimension)
+  type = real
+  kind = kind_phys
+  active = (flag_for_mellor_yamada_nakanishi_niino_pbl_scheme .and. (control_for_additional_2d_diagnostics_in_mellor_yamada_nakanishi_niino_pbl_scheme > 1))
+[maxcldfra]
+  standard_name = max_cloud_fraction
+  long_name = max cloud fraction
+  units = frac
+  dimensions = (horizontal_dimension)
+  type = real
+  kind = kind_phys
+  active = (flag_for_mellor_yamada_nakanishi_niino_pbl_scheme .and. (control_for_additional_2d_diagnostics_in_mellor_yamada_nakanishi_niino_pbl_scheme > 1))
+[maxcldfra_bl]
+  standard_name = max_cloud_fraction_in_bl
+  long_name = max cloud fraction in boundary layer
+  units = frac
+  dimensions = (horizontal_dimension)
+  type = real
+  kind = kind_phys
+  active = (flag_for_mellor_yamada_nakanishi_niino_pbl_scheme .and. (control_for_additional_2d_diagnostics_in_mellor_yamada_nakanishi_niino_pbl_scheme > 1))
 [dqke]
   standard_name = total_time_rate_of_change_of_tke
   long_name = total tke tendency
@@ -10127,6 +10400,62 @@
   units = count
   dimensions = (horizontal_dimension)
   type = integer
+  active = (flag_for_mellor_yamada_nakanishi_niino_pbl_scheme)
+[excess_h]
+  standard_name = max_heat_excess_of_plume_initialization
+  long_name = max heat excess of plume initialization
+  units = K
+  dimensions = (horizontal_dimension)
+  type = real
+  kind = kind_phys
+  active = (flag_for_mellor_yamada_nakanishi_niino_pbl_scheme)
+[excess_q]
+  standard_name = max_moisture_excess_of_plume_initialization
+  long_name = max moisture excess of plume initialization
+  units = kg kg-1
+  dimensions = (horizontal_dimension)
+  type = real
+  kind = kind_phys
+  active = (flag_for_mellor_yamada_nakanishi_niino_pbl_scheme)
+[maxmf_dd]
+  standard_name = max_mass_flux_of_downdraft
+  long_name = max mass flux of downdraft
+  units = m s-1
+  dimensions = (horizontal_dimension)
+  type = real
+  kind = kind_phys
+  active = (flag_for_mellor_yamada_nakanishi_niino_pbl_scheme)
+[maxwidth_dd]
+  standard_name = max_downdraft_width
+  long_name = max downdraft width
+  units = m
+  dimensions = (horizontal_dimension)
+  type = real
+  kind = kind_phys
+  active = (flag_for_mellor_yamada_nakanishi_niino_pbl_scheme)
+[maxtkeprod]
+  standard_name = max_tke_production_by_cloud_top_cooling
+  long_name = max tke production by cloud top cooling
+  units = m2 s-2 hr-1
+  dimensions = (horizontal_dimension)
+  type = real
+  kind = kind_phys
+  active = (flag_for_mellor_yamada_nakanishi_niino_pbl_scheme)
+[cldtop_cooling]
+  standard_name = radiative_cooling_at_cloud_top
+  long_name = radiative cooling at cloud top
+  units = K hr-1
+  dimensions = (horizontal_dimension)
+  type = real
+  kind = kind_phys
+  active = (flag_for_mellor_yamada_nakanishi_niino_pbl_scheme)
+[ent_eff]
+  standard_name = entrainment_efficiency_for_cloud_top
+  long_name = entrainment efficiency for cloud top
+  units = unitless
+  dimensions = (horizontal_dimension)
+  type = real
+  kind = kind_phys
   active = (flag_for_mellor_yamada_nakanishi_niino_pbl_scheme)
 [exch_h]
   standard_name = atmosphere_heat_diffusivity_for_mynnedmf
@@ -10579,7 +10908,6 @@
   dimensions = (horizontal_dimension)
   type = real
   kind = kind_phys
-  intent = inout
   active = (do_lightning_threat_index_calculations)
 [ltg2_max]
   standard_name = lightning_threat_index_2
@@ -10588,7 +10916,6 @@
   dimensions = (horizontal_dimension)
   type = real
   kind = kind_phys
-  intent = inout
   active = (do_lightning_threat_index_calculations)
 [ltg3_max]
   standard_name = lightning_threat_index_3
@@ -10597,421 +10924,37 @@
   dimensions = (horizontal_dimension)
   type = real
   kind = kind_phys
-  intent = inout
   active = (do_lightning_threat_index_calculations)
+[eflux]
+  standard_name = total_energy_flux
+  long_name = total energy flux from mlm scheme
+  units = K m s-1
+  dimensions = (horizontal_dimension,vertical_layer_dimension)
+  type = real
+  kind = kind_phys
+  active = (flag_for_using_mixed_layer_model_in_TKE_EDMF_PBL)
+[rflux]
+  standard_name = radiative_flux
+  long_name = radiative flux from mlm scheme
+  units = K m s-1
+  dimensions = (horizontal_dimension,vertical_layer_dimension)
+  type = real
+  kind = kind_phys
+  active = (flag_for_using_mixed_layer_model_in_TKE_EDMF_PBL)
+[wflux]
+  standard_name = total_water_flux
+  long_name = total water flux from mlm scheme
+  units = kg kg-1 m s-1
+  dimensions = (horizontal_dimension,vertical_layer_dimension)
+  type = real
+  kind = kind_phys
+  active = (flag_for_using_mixed_layer_model_in_TKE_EDMF_PBL)
+[pflux]
+  standard_name = precipitation_flux
+  long_name = precipitation flux from mlm scheme
+  units = kg kg-1 m s-1
+  dimensions = (horizontal_dimension,vertical_layer_dimension)
+  type = real
+  kind = kind_phys
+  active = (flag_for_using_mixed_layer_model_in_TKE_EDMF_PBL)
 
-########################################################################
-[ccpp-table-properties]
-  name = GFS_typedefs
-  type = module
-  dependencies_path = ../physics/physics/
-  dependencies = hooks/machine.F,hooks/physcons.F90
-  dependencies = Radiation/RRTMG/radlw_param.f,Radiation/RRTMG/radsw_param.f
-  dependencies = MP/TEMPO/TEMPO/module_mp_tempo_params.F90
-  dependencies = photochem/module_ozphys.F90,photochem/module_h2ophys.F90
-  dependencies = SFC_Models/Land/Noahmp/lnd_iau_mod.F90
-
-[ccpp-arg-table]
-  name = GFS_typedefs
-  type = module
-[GFS_cldprop_type]
-  standard_name = GFS_cldprop_type
-  long_name = definition of type GFS_cldprop_type
-  units = DDT
-  dimensions = ()
-  type = GFS_cldprop_type
-[GFS_control_type]
-  standard_name = GFS_control_type
-  long_name = definition of type GFS_control_type
-  units = DDT
-  dimensions = ()
-  type = GFS_control_type
-[GFS_coupling_type]
-  standard_name = GFS_coupling_type
-  long_name = definition of type GFS_coupling_type
-  units = DDT
-  dimensions = ()
-  type = GFS_coupling_type
-[GFS_diag_type]
-  standard_name = GFS_diag_type
-  long_name = definition of type GFS_diag_type
-  units = DDT
-  dimensions = ()
-  type = GFS_diag_type
-[GFS_grid_type]
-  standard_name = GFS_grid_type
-  long_name = definition of type GFS_grid_type
-  units = DDT
-  dimensions = ()
-  type = GFS_grid_type
-[GFS_radtend_type]
-  standard_name = GFS_radtend_type
-  long_name = definition of type GFS_radtend_type
-  units = DDT
-  dimensions = ()
-  type = GFS_radtend_type
-[GFS_sfcprop_type]
-  standard_name = GFS_sfcprop_type
-  long_name = definition of type GFS_sfcprop_type
-  units = DDT
-  dimensions = ()
-  type = GFS_sfcprop_type
-[GFS_statein_type]
-  standard_name = GFS_statein_type
-  long_name = definition of type GFS_statein_type
-  units = DDT
-  dimensions = ()
-  type = GFS_statein_type
-[GFS_stateout_type]
-  standard_name = GFS_stateout_type
-  long_name = definition of type GFS_stateout_type
-  units = DDT
-  dimensions = ()
-  type = GFS_stateout_type
-[GFS_tbd_type]
-  standard_name = GFS_tbd_type
-  long_name = definition of type GFS_tbd_type
-  units = DDT
-  dimensions = ()
-  type = GFS_tbd_type
-[LTP]
-  standard_name = extra_top_layer
-  long_name = extra top layer for radiation
-  units = count
-  dimensions = ()
-  type = integer
-[con_cliq]
-  standard_name = specific_heat_of_liquid_water_at_constant_pressure
-  long_name = specific heat of liquid water at constant pressure
-  units = J kg-1 K-1
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[con_cp]
-  standard_name = specific_heat_of_dry_air_at_constant_pressure
-  long_name = specific heat of dry air at constant pressure
-  units = J kg-1 K-1
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[con_cvap]
-  standard_name = specific_heat_of_water_vapor_at_constant_pressure
-  long_name = specific heat of water vapor at constant pressure
-  units = J kg-1 K-1
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[con_eps]
-  standard_name = ratio_of_dry_air_to_water_vapor_gas_constants
-  long_name = rd/rv
-  units = none
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[con_epsq]
-  standard_name = minimum_value_of_specific_humidity
-  long_name = floor value for specific humidity
-  units = kg kg-1
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[con_epsqs]
-  standard_name = minimum_value_of_saturation_mixing_ratio
-  long_name = floor value for saturation mixing ratio
-  units = kg kg-1
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[con_omega]
-  standard_name = angular_velocity_of_earth
-  long_name = angular velocity of earth
-  units = s-1
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[con_rerth]
-  standard_name = radius_of_earth
-  long_name = radius of earth
-  units = m
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[con_epsm1]
-  standard_name = ratio_of_dry_air_to_water_vapor_gas_constants_minus_one
-  long_name = (rd/rv) - 1
-  units = none
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[con_rocp]
-  standard_name = ratio_of_gas_constant_dry_air_to_specific_heat_of_dry_air_at_constant_pressure
-  long_name = (rd/cp)
-  units = none
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[con_rog]
-  standard_name = ratio_of_gas_constant_dry_air_to_gravitational_acceleration
-  long_name = (rd/g)
-  units = J s2 K-1 kg-1 m-1
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[con_fvirt]
-  standard_name = ratio_of_vapor_to_dry_air_gas_constants_minus_one
-  long_name = (rv/rd) - 1 (rv = ideal gas constant for water vapor)
-  units = none
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[con_g]
-  standard_name = gravitational_acceleration
-  long_name = gravitational acceleration
-  units = m s-2
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[con_1ovg]
-  standard_name = one_divided_by_the_gravitational_acceleration
-  long_name = inverse of gravitational acceleration
-  units = s2 m-1
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[con_hvap]
-  standard_name = latent_heat_of_vaporization_of_water_at_0C
-  long_name = latent heat of evaporation/sublimation
-  units = J kg-1
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[con_hfus]
-  standard_name = latent_heat_of_fusion_of_water_at_0C
-  long_name = latent heat of fusion
-  units = J kg-1
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[con_pi]
-  standard_name = pi
-  long_name = ratio of a circle's circumference to its diameter
-  units = none
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[con_rd]
-  standard_name = gas_constant_of_dry_air
-  long_name = ideal gas constant for dry air
-  units = J kg-1 K-1
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[con_rv]
-  standard_name = gas_constant_water_vapor
-  long_name = ideal gas constant for water vapor
-  units = J kg-1 K-1
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[con_t0c]
-  standard_name = temperature_at_zero_celsius
-  long_name = temperature at 0 degree Celsius
-  units = K
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[con_ttp]
-  standard_name = triple_point_temperature_of_water
-  long_name = triple point temperature of water
-  units = K
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[cimin]
-  standard_name = minimum_sea_ice_concentration
-  long_name = minimum sea ice concentration
-  units = frac
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[rlapse]
-  standard_name = air_temperature_lapse_rate_constant
-  long_name = environmental air temperature lapse rate constant
-  units = K m-1
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[con_jcal]
-  standard_name = joules_per_calorie_constant
-  long_name = joules per calorie constant
-  units = J cal-1
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[con_rhw0]
-  standard_name = sea_water_reference_density
-  long_name = sea water reference density
-  units = kg m-3
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[con_sbc]
-  standard_name = stefan_boltzmann_constant
-  long_name = Stefan-Boltzmann constant
-  units = W m-2 K-4
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[con_tice]
-  standard_name = freezing_point_temperature_of_seawater
-  long_name = freezing point temperature of seawater
-  units = K
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[con_p0]
-  standard_name = standard_atmospheric_pressure
-  long_name = standard atmospheric pressure
-  units = Pa
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[rhowater]
-  standard_name = fresh_liquid_water_density_at_0c
-  long_name = density of liquid water
-  units = kg m-3
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[rholakeice]
-  standard_name = density_of_ice_on_lake
-  long_name = density of ice on a lake
-  units = kg m-3
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[con_csol]
-  standard_name = specific_heat_of_ice_at_constant_pressure
-  long_name = specific heat of ice at constant pressure
-  units = J kg-1 K-1
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[con_psat]
-  standard_name = saturation_pressure_at_triple_point_of_water
-  long_name = saturation pressure at triple point of water
-  units = Pa
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[karman]
-  standard_name = von_karman_constant
-  long_name = Von Karman constant
-  units = none
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[rainmin]
-  standard_name = lwe_thickness_of_minimum_rain_amount
-  long_name = liquid water equivalent thickness of minimum rain amount
-  units = m
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[con_c]
-  standard_name = speed_of_light_in_vacuum
-  long_name = speed of light in vacuum
-  units = m s-1
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[con_plnk]
-  standard_name = planck_constant
-  long_name = Planck constant
-  units = J s-1
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[con_boltz]
-  standard_name = boltzmann_constant
-  long_name = Boltzmann constant
-  units = J K-1
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[con_solr_2008]
-  standard_name = solar_constant_2008
-  long_name = solar constant Tim 2008
-  units = W m-2
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[con_solr_2002]
-  standard_name = solar_constant_2002
-  long_name= solar constant Liu 2002
-  units = W m-2
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[con_thgni]
-  standard_name = temperature_ice_nucleation_starts
-  long_name = temperature the H.G.Nuc. ice starts
-  units = K
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[con_rgas]
-  standard_name = molar_gas_constant
-  long_name = universal ideal molar gas constant
-  units = J K-1 mol-1
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[con_avgd]
-  standard_name = avogadro_consant
-  long_name = Avogadro constant
-  units = mol-1
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[con_amd]
-  standard_name = molecular_weight_of_dry_air
-  long_name = molecular weight of dry air
-  units = g mol-1
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[con_amw]
-  standard_name = molecular_weight_of_water_vapor
-  long_name = molecular weight of water vapor
-  units = g mol-1
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[con_one]
-  standard_name = constant_one
-  long_name = mathematical constant of one
-  units = 1
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[con_p001]
-  standard_name = constant_one_hundredth
-  long_name = mathematical constant for one hundredth
-  units = 1
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[con_secinday]
-  standard_name = seconds_in_a_day
-  long_name = number of seconds in a day
-  units = s
-  dimensions = ()
-  type = real
-  kind = kind_phys
-[con_zero]
-  standard_name = constant_zero
-  long_name = definition of constant zero
-  units = 1
-  dimensions = ()
-  type = integer

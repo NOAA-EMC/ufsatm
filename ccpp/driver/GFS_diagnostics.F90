@@ -6,7 +6,7 @@ module GFS_diagnostics
 !    use by the modeling system for output
 !-----------------------------------------------------------------------
 
-  use machine,            only: kind_phys
+  use ccpp_kinds,            only: kind_phys
 
   !--- GFS_typedefs ---
   use GFS_typedefs,       only: GFS_control_type,  GFS_statein_type,  &
@@ -1318,7 +1318,7 @@ module GFS_diagnostics
     ExtDiag(idx)%desc = 'maximum (magnitude) u-wind'
     ExtDiag(idx)%unit = 'm/s'
     ExtDiag(idx)%mod_name = 'gfs_phys'
-    ExtDiag(idx)%intpl_method = 'vector_bilinear'
+    ExtDiag(idx)%intpl_method = 'nearest_stod'
     ExtDiag(idx)%data%var2 => IntDiag%u10mmax(:)
 
     idx = idx + 1
@@ -1327,7 +1327,7 @@ module GFS_diagnostics
     ExtDiag(idx)%desc = 'maximum (magnitude) v-wind'
     ExtDiag(idx)%unit = 'm/s'
     ExtDiag(idx)%mod_name = 'gfs_phys'
-    ExtDiag(idx)%intpl_method = 'vector_bilinear'
+    ExtDiag(idx)%intpl_method = 'nearest_stod'
     ExtDiag(idx)%data%var2 => IntDiag%v10mmax(:)
 
     idx = idx + 1
@@ -1336,7 +1336,7 @@ module GFS_diagnostics
     ExtDiag(idx)%desc = 'maximum wind speed'
     ExtDiag(idx)%unit = 'm/s'
     ExtDiag(idx)%mod_name = 'gfs_phys'
-    ExtDiag(idx)%intpl_method = 'bilinear'
+    ExtDiag(idx)%intpl_method = 'nearest_stod'
     ExtDiag(idx)%data%var2 => IntDiag%wind10mmax(:)
 
     idx = idx + 1
@@ -2081,7 +2081,7 @@ module GFS_diagnostics
       ExtDiag(idx)%mod_name = 'gfs_phys'
       ExtDiag(idx)%data%var3 => Coupling%sfc_wts(:,:)
     endif
-
+    
     if (Model%do_ca) then
       idx = idx + 1
       ExtDiag(idx)%axes = 2
@@ -2130,8 +2130,43 @@ module GFS_diagnostics
       ExtDiag(idx)%unit = '%'
       ExtDiag(idx)%mod_name = 'gfs_phys'      
       ExtDiag(idx)%data%var2 => Coupling%ca_micro(:)
-    endif
+   endif
 
+   if(Model%mlm)then
+      idx = idx + 1
+      ExtDiag(idx)%axes = 3
+      ExtDiag(idx)%name = 'eflux'
+      ExtDiag(idx)%desc = 'total_energy_flux'
+      ExtDiag(idx)%unit = 'K m s-1'
+      ExtDiag(idx)%mod_name = 'gfs_phys'
+      ExtDiag(idx)%data%var3 => IntDiag%eflux(:,:)
+
+      idx = idx + 1
+      ExtDiag(idx)%axes = 3
+      ExtDiag(idx)%name = 'rflux'
+      ExtDiag(idx)%desc = 'radiative flux'
+      ExtDiag(idx)%unit = 'K m s-1'
+      ExtDiag(idx)%mod_name = 'gfs_phys'
+      ExtDiag(idx)%data%var3 => IntDiag%rflux(:,:)
+
+      idx = idx + 1
+      ExtDiag(idx)%axes = 3
+      ExtDiag(idx)%name = 'wflux'
+      ExtDiag(idx)%desc = 'total water flux'
+      ExtDiag(idx)%unit = 'kg kg-1 m s-1'
+      ExtDiag(idx)%mod_name = 'gfs_phys'
+      ExtDiag(idx)%data%var3 => IntDiag%wflux(:,:)
+      
+      idx = idx + 1
+      ExtDiag(idx)%axes = 3
+      ExtDiag(idx)%name = 'pflux'
+      ExtDiag(idx)%desc = 'precipitation flux'
+      ExtDiag(idx)%unit = 'kg kg-1 m s-1'
+      ExtDiag(idx)%mod_name = 'gfs_phys'
+      ExtDiag(idx)%data%var3 => IntDiag%pflux(:,:)
+      
+   endif
+   
   if (Model%lkm/=0) then
 
       idx = idx + 1
@@ -3605,7 +3640,7 @@ module GFS_diagnostics
       ExtDiag(idx)%desc = 'smoke concentration'
       ExtDiag(idx)%unit = 'kg kg-1'
       ExtDiag(idx)%mod_name = 'gfs_phys'
-      ExtDiag(idx)%data%var3 => Statein%qgrs(:,:,Model%ntfsmoke)
+      ExtDiag(idx)%data%var3 => Stateout%gq0(:,:,Model%ntfsmoke)
     endif
 
     if (Model%rrfs_sd .and. Model%ntsmoke>0) then
@@ -4055,7 +4090,7 @@ module GFS_diagnostics
       ExtDiag(idx)%mod_name = 'gfs_phys'
       ExtDiag(idx)%data%var3 => Tbd%QKE(:,:)
 
-      if (Model%bl_mynn_output > 0) then
+      if (Model%bl_mynn_diags3d > 0) then
 
         idx = idx + 1
         ExtDiag(idx)%axes = 3
@@ -4136,6 +4171,82 @@ module GFS_diagnostics
         ExtDiag(idx)%unit = 'kg kg-1 s-1'
         ExtDiag(idx)%mod_name = 'gfs_phys'
         ExtDiag(idx)%data%var3 => IntDiag%det_sqv(:,:)
+      endif
+      if (Model%bl_mynn_diags2d > 0) then
+
+        idx = idx + 1
+        ExtDiag(idx)%axes = 2
+        ExtDiag(idx)%name = 'lwp_bl'
+        ExtDiag(idx)%desc = 'liquid water path (from mynn)'
+        ExtDiag(idx)%unit = 'kg m-2'
+        ExtDiag(idx)%mod_name = 'gfs_phys'
+        ExtDiag(idx)%data%var2 => IntDiag%lwp_bl(:)
+
+        idx = idx + 1
+        ExtDiag(idx)%axes = 2
+        ExtDiag(idx)%name = 'iwp_bl'
+        ExtDiag(idx)%desc = 'ice water path (from mynn)'
+        ExtDiag(idx)%unit = 'kg m-2'
+        ExtDiag(idx)%mod_name = 'gfs_phys'
+        ExtDiag(idx)%data%var2 => IntDiag%iwp_bl(:)
+
+        idx = idx + 1
+        ExtDiag(idx)%axes = 2
+        ExtDiag(idx)%name = 'swp_bl'
+        ExtDiag(idx)%desc = 'snow water path (from mynn)'
+        ExtDiag(idx)%unit = 'kg m-2'
+        ExtDiag(idx)%mod_name = 'gfs_phys'
+        ExtDiag(idx)%data%var2 => IntDiag%swp_bl(:)
+
+        idx = idx + 1
+        ExtDiag(idx)%axes = 2
+        ExtDiag(idx)%name = 'cldceil'
+        ExtDiag(idx)%desc = 'cloud ceiling (from mynn)'
+        ExtDiag(idx)%unit = 'm'
+        ExtDiag(idx)%mod_name = 'gfs_phys'
+        ExtDiag(idx)%data%var2 => IntDiag%cldceil(:)
+      endif
+      if (Model%bl_mynn_diags2d > 1) then
+
+        idx = idx + 1
+        ExtDiag(idx)%axes = 2
+        ExtDiag(idx)%name = 'wspd10'
+        ExtDiag(idx)%desc = 'wind speed at 10m (from mynn)'
+        ExtDiag(idx)%unit = 'm s-1'
+        ExtDiag(idx)%mod_name = 'gfs_phys'
+        ExtDiag(idx)%data%var2 => IntDiag%wspd10(:)
+
+        idx = idx + 1
+        ExtDiag(idx)%axes = 2
+        ExtDiag(idx)%name = 'wspd80'
+        ExtDiag(idx)%desc = 'wind speed at 80m (from mynn)'
+        ExtDiag(idx)%unit = 'm s-1'
+        ExtDiag(idx)%mod_name = 'gfs_phys'
+        ExtDiag(idx)%data%var2 => IntDiag%wspd80(:)
+
+        idx = idx + 1
+        ExtDiag(idx)%axes = 2
+        ExtDiag(idx)%name = 'wspd160'
+        ExtDiag(idx)%desc = 'wind speed at 160m (from mynn)'
+        ExtDiag(idx)%unit = 'm s-1'
+        ExtDiag(idx)%mod_name = 'gfs_phys'
+        ExtDiag(idx)%data%var2 => IntDiag%wspd160(:)
+
+        idx = idx + 1
+        ExtDiag(idx)%axes = 2
+        ExtDiag(idx)%name = 'maxcldfra'
+        ExtDiag(idx)%desc = 'max cloud fraction (from mynn)'
+        ExtDiag(idx)%unit = 'fraction'
+        ExtDiag(idx)%mod_name = 'gfs_phys'
+        ExtDiag(idx)%data%var2 => IntDiag%maxcldfra(:)
+
+        idx = idx + 1
+        ExtDiag(idx)%axes = 2
+        ExtDiag(idx)%name = 'maxcldfra_bl'
+        ExtDiag(idx)%desc = 'max cloud fraction in boundary layer (from mynn)'
+        ExtDiag(idx)%unit = 'fraction'
+        ExtDiag(idx)%mod_name = 'gfs_phys'
+        ExtDiag(idx)%data%var2 => IntDiag%maxcldfra_bl(:)
       endif
     endif
 

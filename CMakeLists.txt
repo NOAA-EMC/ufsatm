@@ -13,8 +13,8 @@ if(ENABLE_FV3ATM_DOCS)
   add_subdirectory(docs)
 endif()
 
-# Enable CI build & unit testing:
-if(BUILD_CI_TESTING)
+# Enable standalone build for unit testing:
+if(BUILD_UFSATM_TESTING)
   if (FV3)
     project(ufsatm_fv3 VERSION 1.0 LANGUAGES C CXX Fortran)
   endif()
@@ -22,15 +22,59 @@ if(BUILD_CI_TESTING)
     project(ufsatm_mpas VERSION 1.0 LANGUAGES C CXX Fortran)
   endif()
   include(ci/CMakeLists.txt)
+else()
+  set(PARENT_DIR "UFSATM")
 endif()
 
-# Set variables for all dycore build options in UFSATM.
-set(DYCORE_TARGET_MPAS ufsatm_mpas)
-set(DYCORE_TARGET_FV3  ufsatm_fv3)
+include(cmake/ccpp_capgen.cmake)
+
+SET(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} ${CMAKE_SOURCE_DIR}/CMakeModules/Modules)
+
+###############################################################################
+# Set a default build type if none was specified
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    message(STATUS "Setting build type to 'Release' as none was specified.")
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "Choose the type of build." FORCE)
+
+    # Set the possible values of build type for cmake-gui
+    set_property(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS "Debug" "Release")
+endif()
+
+###############################################################################
+# Add required preprocessor flags for build type
+if (${CMAKE_BUILD_TYPE} MATCHES "Debug")
+  ADD_DEFINITIONS(-DDEBUG)
+endif ()
+
+# Add -DCCPP preprocessor flag (needed to preprocess GFS_typedefs.F90 from FV3)
+ADD_DEFINITIONS(-DCCPP)
+
+# Set MPI flags for C/C++/Fortran preprocessor
+ADD_DEFINITIONS(-DMPI)
+
+if(NOT HYDRO)
+  add_definitions(-DMOIST_CAPPA -DUSE_COND -DNEMS_GSM)
+endif()
+add_definitions(-DNEMS_GSM)
+
+if (FV3)
+  add_definitions(-DINTERNAL_FILE_NML)
+endif()
+
+if(MULTI_GASES)
+  add_definitions(-DMULTI_GASES)
+endif()
+
+if(IDEA_PHYS)
+  add_definitions(-DIDEA_PHYS)
+endif()
 
 ###############################################################################
 ### Dynamical Cores
 ###############################################################################
+# Set variables for all dycore build options in UFSATM.
+set(DYCORE_TARGET_MPAS ufsatm_mpas)
+set(DYCORE_TARGET_FV3  ufsatm_fv3)
 
 # CCPP
 set(MPI ON)
@@ -60,7 +104,7 @@ if(ENABLE_RRFS_WAR)
   list(APPEND _ufsatm_defs_private ENABLE_RRFS_WAR)
 endif()
 
-if(BUILD_CI_TESTING)
+if(BUILD_UFSATM_TESTING)
   include(CTest)
   add_subdirectory(tests)
 endif()
@@ -81,6 +125,9 @@ list(APPEND io_srcs
 
 # Eventually these could be shared by MPAS, and merged with {io_srcs} list.
 list(APPEND fv3_io_srcs
+  ccpp/driver/GFS_diagnostics.F90
+  ccpp/driver/GFS_restart.F90
+  ccpp/driver/GFS_init.F90
   io/fv3atm_common_io.F90
   io/fv3atm_clm_lake_io.F90
   io/fv3atm_rrfs_sd_io.F90
@@ -88,6 +135,9 @@ list(APPEND fv3_io_srcs
   io/fv3atm_oro_io.F90
   io/fv3atm_history_io.F90
   io/fv3atm_restart_io.F90)
+
+list(APPEND ufs_srcs
+   ${PROJECT_SOURCE_DIR}/CDEPS-interface/ufs/cdeps_share/shr_is_restart_fh_mod.F90)
 
 ###############################################################################
 ### UFSATM with FV3 dynamical core
@@ -115,10 +165,11 @@ if (FV3)
 
   if(INLINE_POST)
     set(BUILD_POSTEXEC OFF)
+    set(BUILD_TESTING OFF)
     find_package(crtm REQUIRED)
-    if (TARGET crtm)
+	if(TARGET crtm AND NOT TARGET crtm::crtm)
       add_library(crtm::crtm ALIAS crtm)
-    endif()
+	endif()
     add_subdirectory(upp)
     set(POST_SRC io/post_nems_routines.F90 io/post_fv3.F90)
     list(APPEND _ufsatm_defs_private INLINE_POST)
@@ -172,6 +223,9 @@ if (FV3)
     list(APPEND cdeps_inline_srcs "")
   endif()
 
+  # Set compiler options for specific files
+  set_property(SOURCE ccpp/driver/GFS_diagnostics.F90 APPEND PROPERTY COMPILE_OPTIONS "-O0")
+
   # FV3 drivers and dependencies
   add_library(${DYCORE_TARGET}
     ufsatm_cap.F90
@@ -186,6 +240,7 @@ if (FV3)
     ${moving_nest_srcs}
     ${cdeps_inline_srcs}
     ${POST_SRC}
+    ${ufs_srcs}
     )
   add_dependencies(${DYCORE_TARGET} fv3 fv3ccpp stochastic_physics)
 
@@ -218,11 +273,9 @@ if (MPAS)
     string(REPLACE " " ";" MPAS_CORES ${MPAS_CORES})
     set(MPAS_CORES ${MPAS_CORES} CACHE STRING "MPAS cores to build. Options: ${MPAS_ALL_CORES}" FORCE)
   endif()
-  set(MPAS_CAM_DYCORE TRUE)
   set(MPAS_USE_PIO TRUE)
   add_definitions(-DMPAS_USE_MPI_F08)
   add_definitions(-DMPAS_PIO_SUPPORT)
-  add_definitions(-DMPAS_CAM_DYCORE)
   add_definitions(-DMPAS_UFS_DYCORE)
   add_definitions(-DSINGLE_PRECISION)
 
@@ -241,13 +294,21 @@ if (MPAS)
     mpas/module_mpas_config.F90
     mpas/module_fcst_grid_comp.F90
     mpas/atmos_coupling.F90
+    mpas/ufs_mpas_tools.F90
     mpas/ufs_mpas_subdriver.F90
+    mpas/ufs_mpas_io.F90
+    mpas/ufs_mpas_boundaries.F90
+    mpas/ufs_mpas_constituents.F90
     ${coupling_srcs}
     ${io_srcs}
+    ${ufs_srcs}
     ccpp/data/MPAS_typedefs.F90
     ccpp/driver/MPAS_init.F90
     )
-  add_dependencies(${DYCORE_TARGET} mpas mpasccpp)
+  add_dependencies(${DYCORE_TARGET} mpas mpasccpp stochastic_physics)
+  target_include_directories(${DYCORE_TARGET} PRIVATE
+    ${CMAKE_BINARY_DIR}/stochastic_physics/mod
+  )
 
   if(NOT MPAS_GIT_VERSION)
     find_package(Git QUIET)
@@ -296,13 +357,14 @@ endif()
 if (MPAS)
   target_link_libraries(${DYCORE_TARGET} PUBLIC mpas
                                          mpasccpp
+                                         stochastic_physics
 					 fms)
 endif()
 
 # Always include EMC libraries in dycore install
 target_link_libraries(${DYCORE_TARGET} PUBLIC w3emc::w3emc_d
-                                              sp::sp_d
-                                              bacio::bacio_4
+                                              ip::ip_d
+                                              bacio::bacio
                                               ESMF::ESMF)
 
 # OpenMP
