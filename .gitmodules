@@ -8,8 +8,10 @@
   branch = feature/capgen-v1
 [submodule "ccpp/physics"]
   path = ccpp/physics
-  url = https://github.com/ufs-community/ccpp-physics
-  branch = ufs/dev
+  #url = https://github.com/ufs-community/ccpp-physics
+  url = https://github.com/climbfuji/ccpp-physics.git
+  #branch = ufs/dev
+  branch = feature/thomson_r1_lim_makenumber_ufs
 [submodule "upp"]
   path = upp
   url = https://github.com/NOAA-EMC/UPP
