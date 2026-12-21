@@ -45,7 +45,7 @@ jobs:
       with:
         path: |
           ${{ github.workspace }}/spack-develop
-          ~/.local/share/spack/environments
+          ~/.local/share/spack
         key: spack-${{ hashFiles('ufsatm/ci/spack.yaml') }}-gcc${{ matrix.gcc_ver }}-${{ matrix.mpi }}
 
     # Building dependencies takes 40+ min
@@ -120,7 +120,7 @@ jobs:
       with:
         path: |
           ${{ github.workspace }}/spack-develop
-          ~/.local/share/spack/environments
+          ~/.local/share/spack
         key: spack-${{ hashFiles('ufsatm/ci/spack.yaml') }}-gcc${{ matrix.gcc_ver }}-${{ matrix.mpi }}
 
     - name: build-ufsatm
