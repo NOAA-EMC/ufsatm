@@ -21,6 +21,7 @@ spack:
   - netcdf-c@4.9.2 ~blosc
   - netcdf-fortran@4.6.1
   - w3emc@2.13.0 precision=4,d,8
+  - py-wheel@0.37.1 
   view: false
   concretizer:
     unify: true
