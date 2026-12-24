@@ -127,7 +127,8 @@ jobs:
       run: |
         . ${GITHUB_WORKSPACE}/spack-develop/share/spack/setup-env.sh
         spack env activate gcc${{ matrix.gcc_ver }}
-        spack load $(spack find --format "{name}")
+        # Use hashes because different dependency versions can share a name.
+        spack load $(spack find --format "/{hash}")
         export crtm_DIR="$(spack location -i crtm)/cmake/crtm"
         test -f "${crtm_DIR}/crtm-config.cmake"
         cd ${GITHUB_WORKSPACE}/ufsatm
