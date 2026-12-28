@@ -19,7 +19,7 @@ module ufs_mpas_subdriver
   use mpas_kind_types,    only : StrKIND, rkind
   use mpas_derived_types, only : MPAS_LOG_ERR, MPAS_LOG_CRIT
   use mpas_log,           only : mpas_log_write
-  use module_mpas_config, only : pioid_ic, pioid_restart, oro_filename
+  use module_mpas_config, only : pioid_ic, pioid_invariant, pioid_restart, oro_filename
   use module_mpas_config, only : warm_start, restart_run
   use module_mpas_config, only : fcst_mpi_comm
   use module_mpas_config, only : zref, zref_edge, sphere_radius, pref, pref_edge
@@ -81,7 +81,7 @@ contains
     use mpas_vector_reconstruction, only : mpas_init_reconstruct
     use mpas_timekeeping,           only : mpas_NOW
     ! PIO
-    use pio,                        only : pio_global, pio_get_att
+    use pio,                        only : pio_global, pio_get_att, pio_closefile, file_desc_t
     ! Arguments
     integer,          intent(in   ) :: me, master
     type(MPI_Comm),   intent(in   ) :: mpicomm
@@ -100,6 +100,9 @@ contains
     integer, pointer :: num_scalars
     logical, pointer :: config_apply_lbcs
     logical :: file_exists
+    !> File with the mesh and the static fields: ic_filename (init.nc) for a cold start,
+    !> invariant_filename for a warm start (an mpasout file has neither).
+    type(file_desc_t), pointer :: pioid_static
 
     ! Setup MPAS infrastructure
     allocate(corelist, stat=ierr)
@@ -225,13 +228,19 @@ contains
     ! allocate scalars separately from other Registry-defined fields
     call mpas_pool_add_config(domain_ptr % configs, 'cam_pcnst', nconst)
 
+    if (warm_start) then
+       pioid_static => pioid_invariant
+    else
+       pioid_static => pioid_ic
+    end if
+
     ! Call MPAS framework bootstrap (phase 1)
-    call mpas_bootstrap_framework_phase1(domain_ptr, "external mesh file", mpas_IO_NETCDF, pio_file_desc=pioid_ic)
+    call mpas_bootstrap_framework_phase1(domain_ptr, "external mesh file", mpas_IO_NETCDF, pio_file_desc=pioid_static)
 
     !
     ! Finalize the setup of blocks and fields
     !
-    call mpas_bootstrap_framework_phase2(domain_ptr, pio_file_desc=pioid_ic)
+    call mpas_bootstrap_framework_phase2(domain_ptr, pio_file_desc=pioid_static)
 
     !
     ! END OF MPAS-Model/src/driver/mpas_subdriver.F:mpas_init()
@@ -270,7 +279,7 @@ contains
     !
     ! Read in static (invariant) data
     !
-    call dyn_mpas_read_write_stream(domain_ptr % clock,  'r', 'invariant', pio_file_desc=pioid_ic, &
+    call dyn_mpas_read_write_stream(domain_ptr % clock,  'r', 'invariant', pio_file_desc=pioid_static, &
                                     ierr=ierr, timeLevel=1, whence=mpas_NOW, nRecord=1, debug=debug)
     if (ierr /= MPAS_STREAM_MGR_NOERR) then
        call mpas_log_write(subname // " Could not read from ''invariant'' stream ",messageType=MPAS_LOG_CRIT)
@@ -291,10 +300,15 @@ contains
     nullify (mesh)
 
     ! Read the global sphere_radius attribute.  This is needed to normalize the cell areas.
-    ierr = pio_get_att(pioid_ic, pio_global, 'sphere_radius', domain_ptr % sphere_radius)
+    ierr = pio_get_att(pioid_static, pio_global, 'sphere_radius', domain_ptr % sphere_radius)
     if( ierr /= 0 ) then
        call mpas_log_write(subname // " Could not find sphere_radius PIO attribute",messageType=MPAS_LOG_CRIT)
     endif
+
+    ! All reads of the mesh and static fields are done. Close the warm start's invariant file;
+    ! a cold start's file (init.nc) stays open for the input and sfc_input streams.
+    if (warm_start) call pio_closefile(pioid_invariant)
+    nullify(pioid_static)
 
     ! FROM CAM/dyn_grid.F90:dyn_grid_init()
     ! Query global grid dimensions from MPAS
@@ -411,26 +425,31 @@ contains
     call mpas_pool_get_config(domain_ptr % blocklist % configs, 'config_dt', dt)
     dt_dycore = dt
 
-    !
-    ! Read in initial-conditions
-    !
-    call mpas_log_write('Reading in MPAS initial condition file.')
-    call dyn_mpas_read_write_stream(clock, 'r', 'input', pio_file_desc=pioid_ic, ierr=ierr, &
-                                    timeLevel=1, whence=mpas_NOW, nRecord=1, debug=debug)
-    if (ierr /= MPAS_STREAM_MGR_NOERR) then
-       call mpas_log_write(subname // " Could not read from ''input'' stream ",messageType=MPAS_LOG_CRIT)
+    if (warm_start) then
+       !
+       ! Warm start: ic_filename is an mpasout (da_state) file. Its mpasout stream provides the
+       ! state and the surface fields that cycling can change. (The mesh and the static fields
+       ! were read earlier, in ufs_mpas_init, from the invariant file.) After this read,
+       ! atm_mpas_init_block, called later in this routine, rebuilds the coupled dynamics fields
+       ! (theta_m, rho_zz, ru, rw, ...) from u, w, theta, rho and the scalars.
+       !
+       call ufs_mpas_read_warm_start(debug)
+    else
+       !
+       ! Cold start: read in initial-conditions
+       !
+       call mpas_log_write('Reading in MPAS initial condition file.')
+       call dyn_mpas_read_write_stream(clock, 'r', 'input', pio_file_desc=pioid_ic, ierr=ierr, &
+                                       timeLevel=1, whence=mpas_NOW, nRecord=1, debug=debug)
+       if (ierr /= MPAS_STREAM_MGR_NOERR) then
+          call mpas_log_write(subname // " Could not read from ''input'' stream ",messageType=MPAS_LOG_CRIT)
+       end if
+       call dyn_mpas_read_write_stream(clock, 'r', 'sfc_input', pio_file_desc=pioid_ic, ierr=ierr, &
+                                       timeLevel=1, whence=mpas_NOW, nRecord=1, debug=debug)
+       if (ierr /= MPAS_STREAM_MGR_NOERR) then
+          call mpas_log_write(subname // " Could not read from ''sfc_input'' stream ",messageType=MPAS_LOG_CRIT)
+       end if
     end if
-    call dyn_mpas_read_write_stream(clock, 'r', 'sfc_input', pio_file_desc=pioid_ic, ierr=ierr, &
-                                    timeLevel=1, whence=mpas_NOW, nRecord=1, debug=debug)
-    if (ierr /= MPAS_STREAM_MGR_NOERR) then
-       call mpas_log_write(subname // " Could not read from ''sfc_input'' stream ",messageType=MPAS_LOG_CRIT)
-    end if
-
-    !
-    ! Warm start: read the mpasout (da_state) file over the IC fields. atm_mpas_init_block
-    ! (below) then rebuilds the coupled dynamics fields from it.
-    !
-    if (warm_start) call ufs_mpas_read_warm_start(debug)
 
     !
     ! Read in orography data for GWD.

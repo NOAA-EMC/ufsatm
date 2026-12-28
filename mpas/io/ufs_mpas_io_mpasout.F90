@@ -318,26 +318,6 @@ module ufs_mpas_io_mpasout
     ]
 contains
   !> #########################################################################################
-  !> Procedure to open the mpasout (da_state) file for a warm start. It uses the IC file's
-  !> PIO I/O system and is closed again once it has been read (ufs_mpas_read_warm_start).
-  !> #########################################################################################
-  subroutine ufs_mpas_open_warm_start(ierr)
-    use pio,                only : pio_openfile, pio_nowrite
-    use module_mpas_config, only : warm_start_filename, pioid_mpasout, pio_iotype, pio_subsystem_ic
-    integer, intent(out) :: ierr
-    logical :: file_exists
-
-    ierr = 0
-    INQUIRE(FILE=trim(warm_start_filename), EXIST=file_exists)
-    if (file_exists) then
-       ierr = pio_openfile(pio_subsystem_ic, pioid_mpasout, pio_iotype, trim(warm_start_filename), pio_nowrite)
-    else
-       ierr = -1
-    end if
-
-  end subroutine ufs_mpas_open_warm_start
-
-  !> #########################################################################################
   !> Procedure to set the da_state (mpasout) fields that standalone MPAS sets once at
   !> initialization.
   !>

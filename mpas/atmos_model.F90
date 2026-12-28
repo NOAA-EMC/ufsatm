@@ -29,9 +29,9 @@ module atmos_model_mod
   use mpas_log,              only : mpas_log_write
   use mpas_derived_types,    only : MPAS_LOG_CRIT
   ! UFSATM
-  use module_mpas_config,    only : ic_filename, lbc_filename, oro_filename, nCellsSolve, nCellsGlobal
+  use module_mpas_config,    only : ic_filename, invariant_filename, lbc_filename, oro_filename, nCellsSolve, nCellsGlobal
   use module_mpas_config,    only : stream_list_history, stream_list_restart, stream_list_diag, stream_list_mpasout
-  use module_mpas_config,    only : warm_start, warm_start_filename
+  use module_mpas_config,    only : warm_start
   use module_mpas_config,    only : restart_run, restart_filename, restart_phys_filename
   use module_mpas_config,    only : lonCell, latCell, areaCellGlobal
   use module_mpas_config,    only : mpas_errfile_funit, mpas_errfilename
@@ -83,9 +83,9 @@ module atmos_model_mod
   logical :: regional         = .false.
   logical :: phys_diag        = .false.
 
-  namelist /atmos_model_nml/ blocksize, dycore_only, phys_diag, debug, ccpp_suite, ic_filename,&
-       lbc_filename, oro_filename, regional, stream_list_history, stream_list_restart,       &
-       stream_list_diag, stream_list_mpasout, constituents_file, warm_start, warm_start_filename, &
+  namelist /atmos_model_nml/ blocksize, dycore_only, phys_diag, debug, ccpp_suite, ic_filename, &
+       lbc_filename, oro_filename, regional, stream_list_history, stream_list_restart,          &
+       stream_list_diag, stream_list_mpasout, constituents_file, warm_start, invariant_filename,&
        restart_run, restart_filename, restart_phys_filename
 
   ! Component Timers
@@ -108,12 +108,12 @@ contains
   !> #########################################################################################
   subroutine atmos_model_init(Atmos, mpicomm, calendar, CurrTime, StartTime, StopTime)
     use ufs_mpas_subdriver,     only : ufs_mpas_init
-    use ufs_mpas_io_cold,       only : ufs_mpas_open_init, ufs_mpas_open_oro
+    use ufs_mpas_io_cold,       only : ufs_mpas_open_init, ufs_mpas_open_oro, ufs_mpas_open_invariant
     use ufs_mpas_io_restart,    only : ufs_mpas_open_restart
     use ufs_mpas_io_phys_restart, only : ufs_mpas_read_phys_restart
     use ufs_mpas_io_lbc,        only : ufs_mpas_init_lbc
     use ufs_mpas_io,            only : ufs_mpas_landuse_read
-    use ufs_mpas_io_mpasout,    only : ufs_mpas_open_warm_start, ufs_mpas_init_mpasout
+    use ufs_mpas_io_mpasout,    only : ufs_mpas_init_mpasout
     use atmos_coupling_mod,     only : ufs_mpas_to_physics, ufs_mpas_grid_to_physics, ufs_mpas_sfc_to_physics
     use atmos_coupling_mod,     only : ufs_mpas_landuse_update, ufs_mpas_gwd_to_physics, ufs_mpas_surface_update
     use atmos_coupling_mod,     only : ufs_mpas_sfc_rad_update
@@ -208,6 +208,7 @@ contains
     call mpi_bcast(ccpp_suite,          len(ccpp_suite),          MPI_CHARACTER, master, mpicomm, ierr)
     call mpi_bcast(blocksize,           1,                        MPI_INTEGER,   master, mpicomm, ierr)
     call mpi_bcast(ic_filename,         len(ic_filename),         MPI_CHARACTER, master, mpicomm, ierr)
+    call mpi_bcast(invariant_filename,  len(invariant_filename),  MPI_CHARACTER, master, mpicomm, ierr)
     call mpi_bcast(lbc_filename,        len(lbc_filename)*nlbc,   MPI_CHARACTER, master, mpicomm, ierr)
     call mpi_bcast(oro_filename,        len(oro_filename),        MPI_CHARACTER, master, mpicomm, ierr)
     call mpi_bcast(stream_list_history, len(stream_list_history), MPI_CHARACTER, master, mpicomm, ierr)
@@ -215,7 +216,6 @@ contains
     call mpi_bcast(stream_list_diag,    len(stream_list_diag),    MPI_CHARACTER, master, mpicomm, ierr)
     call mpi_bcast(stream_list_mpasout, len(stream_list_mpasout), MPI_CHARACTER, master, mpicomm, ierr)
     call mpi_bcast(warm_start,          1,                        MPI_LOGICAL,   master, mpicomm, ierr)
-    call mpi_bcast(warm_start_filename, len(warm_start_filename), MPI_CHARACTER, master, mpicomm, ierr)
     call mpi_bcast(restart_run,         1,                        MPI_LOGICAL,   master, mpicomm, ierr)
     call mpi_bcast(restart_filename,    len(restart_filename),    MPI_CHARACTER, master, mpicomm, ierr)
     call mpi_bcast(restart_phys_filename, len(restart_phys_filename), MPI_CHARACTER, master, mpicomm, ierr)
@@ -250,21 +250,23 @@ contains
     end if
 
     ! Open (PIO) MPAS Initial Condition (IC) file.
-    ! For a warm start the IC file still provides the mesh and the static fields.
     call ufs_mpas_open_init(ierr)
     if (ierr/=0) then
-       print*,'ERROR: Could not open MPAS IC file'
+       print*,'ERROR: Could not open MPAS IC file ', trim(ic_filename)
        stop
     end if
 
-    ! Open (PIO) the mpasout (da_state) file for a warm start. It is read in ufs_mpas_init,
-    ! after the IC file, and replaces the state and the cycled physics fields.
-    ! The CCPP physics are then initialized as a restart (no cold-start initialization).
     restart = warm_start .or. restart_run
+    ! Open (PIO) MPAS invariant file, which provides the mesh and the static fields.
+    ! cold_start does not need invariant_filename, it has all in one file
     if (warm_start) then
-       call ufs_mpas_open_warm_start(ierr)
+       if (len_trim(invariant_filename) == 0 .or. trim(invariant_filename) == trim(ic_filename)) then
+          print*,'ERROR: A warm start needs invariant_filename, different from ic_filename'
+          stop
+       end if
+       call ufs_mpas_open_invariant(ierr)
        if (ierr/=0) then
-          print*,'ERROR: Could not open MPAS warm-start file ', trim(warm_start_filename)
+          print*,'ERROR: Could not open MPAS invariant file ', trim(invariant_filename)
           stop
        end if
     end if
@@ -307,7 +309,6 @@ contains
     ! - Read in the initial conditions (and the mpasout file for a warm start)
     call ufs_mpas_init(me, master, mpicomm, nConstituents, nwat, times, timee, ttime, calendar,&
                        logUnits, mpas_from_ufs_cnst, ufs_from_mpas_cnst, debug, nlevs, dt_dyn)
-
 
     !> #########################################################################################
     !> #########################################################################################

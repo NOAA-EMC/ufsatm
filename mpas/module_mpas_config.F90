@@ -62,9 +62,13 @@ module module_mpas_config
   !> MPAS Initial Condition file (via UFSATM NML)
   character(len=256) :: ic_filename=""
 
-  !> Warm start (cycling) from an mpasout (da_state) file (via UFSATM NML)
+  !> MPAS invariant (static) file (via UFSATM NML), for a warm start only. It provides the mesh
+  !> and the static fields, which an mpasout file does not have. It must be set, and differ from
+  !> ic_filename. A cold start ignores it and reads everything from ic_filename (init.nc).
+  character(len=256) :: invariant_filename=""
+
+  !> Warm start (cycling) from an mpasout (da_state) file given as ic_filename (via UFSATM NML)
   logical            :: warm_start = .false.
-  character(len=256) :: warm_start_filename = "mpasout.nc"
 
   !> Restart (continue a forecast) from the restart files written at restart_fh (via UFSATM
   !> NML): the dynamics (restart.<t>.nc) and the CCPP physics (restart_phys.<t>.nc). The
@@ -124,11 +128,11 @@ module module_mpas_config
   type(iosystem_desc_t), pointer :: pio_subsystem_output
   type(iosystem_desc_t), pointer :: pio_subsystem_restart
   type(file_desc_t), target :: pioid_ic
+  type(file_desc_t), target :: pioid_invariant
   type(file_desc_t), target :: pioid_lbc
   type(file_desc_t), target :: pioid_oro
   type(file_desc_t), target :: pioid_output
   type(file_desc_t), target :: pioid_restart
-  type(file_desc_t), target :: pioid_mpasout
   type(io_desc_t) :: pio_iodesc
   integer :: pio_iotype
   integer :: pio_ioformat

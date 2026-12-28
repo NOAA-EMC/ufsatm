@@ -345,7 +345,7 @@ contains
   !> #########################################################################################
   subroutine ufs_mpas_write(stream_name, timestamp, debug)
     ! PIO
-    use pio, only : pio_openfile, pio_createfile, PIO_WRITE, PIO_CLOBBER
+    use pio, only : pio_openfile, pio_createfile, pio_closefile, PIO_WRITE, PIO_CLOBBER
     use pio, only : PIO_IOTYPE_NETCDF, PIO_IOTYPE_PNETCDF
     use module_mpas_config, only : pio_ioformat, pio_iotype, TIMELEVEL_NOW
     use module_mpas_config, only : pioid_output, pio_subsystem_output
@@ -372,7 +372,7 @@ contains
     else if (trim(stream_name) == "input") then
        filename = 'input.'//trim(timestamp)//'.nc'
     else if (trim(stream_name) == "diag_phys") then
-       filename = 'diag_phys.'//trim(timestamp)//'.nc'
+       filename = 'diag.'//trim(timestamp)//'.nc'
     else if (trim(stream_name) == "mpasout") then
        filename = 'mpasout.'//trim(timestamp)//'.nc'
     else
@@ -404,25 +404,59 @@ contains
        call mpas_log_write(subname // " dyn_mpas_read_write_stream failed ", &
                            messageType=MPAS_LOG_CRIT)
     endif
-    
+
+    ! dyn_mpas_read_write_stream has synced the file but does not close it, since the file
+    ! descriptor is external to MPAS (MPAS_io_close skips PIO_closefile for external_file_desc).
+    ! Close it here on all tasks (collective), then flag it as complete for downstream tasks.
+    call pio_closefile(pioid_output)
+
+    call ufs_mpas_write_done_marker(filename)
+
     if (debug) call mpas_log_write(subname // "exiting ufs_mpas_write")
   end subroutine ufs_mpas_write
+
+  !> #########################################################################################
+  !> Procedure to create "<filename>.done" after a stream file has been written and closed,
+  !> so downstream tasks know the file is complete (same as output_done_marker in standalone
+  !> MPAS). Only the I/O root rank writes the marker; it holds a YYYY-MM-DD HH:MM:SS timestamp.
+  !> #########################################################################################
+  subroutine ufs_mpas_write_done_marker(filename)
+    use mpas_dmpar,         only : IO_NODE
+    use mpas_log,           only : mpas_log_write
+    use mpas_derived_types, only : MPAS_LOG_WARN
+    ! Arguments
+    character(len=*), intent(in) :: filename
+    ! Locals
+    character(len=8)  :: date_str
+    character(len=10) :: time_str
+    integer :: funit, ios
+
+    if (domain_ptr % dminfo % my_proc_id /= IO_NODE) return
+
+    call date_and_time(date=date_str, time=time_str)
+    open(newunit=funit, file=trim(filename)//'.done', status='replace', action='write', iostat=ios)
+    if (ios /= 0) then
+       call mpas_log_write('ufs_mpas_write_done_marker: cannot create '//trim(filename)//'.done', &
+                           messageType=MPAS_LOG_WARN)
+       return
+    end if
+    write(funit, '(A)') date_str(1:4)//'-'//date_str(5:6)//'-'//date_str(7:8)//' '// &
+                        time_str(1:2)//':'//time_str(3:4)//':'//time_str(5:6)
+    close(funit)
+  end subroutine ufs_mpas_write_done_marker
 
 
   !> #########################################################################################
   !> Procedure to read the mpasout (da_state) stream for a warm start, into the MPAS pools.
-  !> Call after the "input" and "sfc_input" streams have been read, so the file's values
-  !> replace those from the IC file, and before atm_mpas_init_block, which rebuilds the
-  !> coupled fields (rho_zz, theta_m, ru, rw, ...) from u, w, theta, rho and the scalars,
-  !> as standalone MPAS does when config_do_DAcycling = .true.
+  !> The warm-start file is ic_filename. The mesh and the static fields come from the
+  !> invariant stream (invariant_filename), read before this.
   !> The fields read are those in mpasout_var_info_list, or the stream_list_mpasout subset.
   !> #########################################################################################
   subroutine ufs_mpas_read_warm_start(debug)
-    use pio,                 only : pio_closefile
     use mpas_derived_types,  only : mpas_pool_type, MPAS_STREAM_MGR_NOERR
     use mpas_pool_routines,  only : mpas_pool_get_subpool, mpas_pool_get_array
     use mpas_timekeeping,    only : mpas_get_clock_time, mpas_get_time, mpas_START_TIME, mpas_NOW
-    use module_mpas_config,  only : warm_start_filename, pioid_mpasout
+    use module_mpas_config,  only : ic_filename, pioid_ic
     use mpas_log,            only : mpas_log_write
     use mpas_derived_types,  only : MPAS_Time_Type, MPAS_LOG_ERR, MPAS_LOG_WARN, MPAS_LOG_CRIT
 
@@ -436,13 +470,12 @@ contains
     integer :: ierr
     character(len=*), parameter :: subname = 'ufs_mpas_io::ufs_mpas_read_warm_start'
 
-    call mpas_log_write('Reading in MPAS warm-start (mpasout) file: '//trim(warm_start_filename))
-    call dyn_mpas_read_write_stream(clock, 'r', 'mpasout', pio_file_desc=pioid_mpasout, ierr=ierr, &
+    call mpas_log_write('Reading the mpasout stream from MPAS warm-start file: '//trim(ic_filename))
+    call dyn_mpas_read_write_stream(clock, 'r', 'mpasout', pio_file_desc=pioid_ic, ierr=ierr, &
                                     timeLevel=1, whence=mpas_NOW, nRecord=1, debug=debug)
     if (ierr /= MPAS_STREAM_MGR_NOERR) then
        call mpas_log_write(subname // " Could not read from ''mpasout'' stream ", messageType=MPAS_LOG_CRIT)
     end if
-    call pio_closefile(pioid_mpasout)
 
     ! The file must be valid at the start of this forecast.
     startTime = mpas_get_clock_time(clock, mpas_START_TIME, ierr)
@@ -978,7 +1011,8 @@ contains
          ! This can happen if users attempt to initialize/restart the model with data generated by
          ! older versions of MPAS. Print a debug message to let users decide if this is acceptable.
          if (.not. any(var_is_present)) then
-            if (debug) call mpas_log_write('Skipping variable "' // trim(adjustl(var_info_list(i) % name)) // '" due to not present')
+            call mpas_log_write('Variable ' // trim(adjustl(var_info_list(i) % name)) // &
+                                ' not in input file.', messageType=MPAS_LOG_WARN)
             cycle
          end if
 
@@ -1493,7 +1527,13 @@ contains
          allocate(var_info_list, source=diag_phys_var_info_list)
       end if
    case ('mpasout')
-      allocate(var_info_list, source=mpasout_var_info_list)
+      ! If stream_list provided at runtime, only include requested fields (read and write).
+      ! Otherwise, include all available fields from stream (default).
+      if (allocated(stream_list_mpasout_indices)) then
+         allocate(var_info_list, source=mpasout_var_info_list(stream_list_mpasout_indices))
+      else
+         allocate(var_info_list, source=mpasout_var_info_list)
+      end if
    case default
       allocate(var_info_list(0))
 
