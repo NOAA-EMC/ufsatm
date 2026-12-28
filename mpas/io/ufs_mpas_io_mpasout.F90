@@ -5,7 +5,6 @@
 !> needed for "warm-start", or "cycled",  forecasts.
 !>
 !> - mpasout_var_info_list:     Analogous to the da_state stream in the MPAS Registry.xml file
-!> - ufs_mpas_read_warm_start:  Read in the mpasout*.nc file for warm-start simulations
 !> - ufs_mpas_init_mpasout:     Initialialize field needed by da-state
 !> - ufs_mpas_fill_mpasout:     Write the mpasout.nc for cycled simulations
 !>
@@ -634,7 +633,14 @@ contains
           ust    = max(1.e-4_RKIND, real(surface % uustar(iCol), RKIND))
           wspd10 = max(0.1_RKIND, sqrt(u10(iCol)**2 + v10(iCol)**2))
           cd(iCol) = (ust/wspd10)**2
-          ck(iCol) = sqrt(cd(iCol)) * real(surface % chs2(iCol), RKIND) / ust
+          ! chs2 (2-m heat exchange coefficient) exists only with the MYNN surface layer
+          ! (allocated when do_mynnsfclay). Otherwise (e.g. GFS suites) use the exchange
+          ! coefficient at the lowest model level instead.
+          if (control % do_mynnsfclay) then
+             ck(iCol) = sqrt(cd(iCol)) * real(surface % chs2(iCol), RKIND) / ust
+          else
+             ck(iCol) = cka(iCol)
+          end if
 
        end do
     end do
