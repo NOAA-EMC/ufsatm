@@ -633,7 +633,8 @@ contains
     real (kind=R8KIND) :: integ_start_time, integ_stop_time
     logical, pointer :: config_apply_lbcs, do_sppt
     type(mpas_timeinterval_type) :: mpas_time_interval
-    real (kind=RKIND) :: start_time, stop_time
+    ! Must be R8KIND. RKIND is 32-bit when built with SINGLE_PRECISION, too coarse for MPI_Wtime().
+    real (kind=R8KIND) :: start_time, stop_time
 
     ! Start dynamics timer
     start_time = MPI_Wtime()
@@ -740,7 +741,7 @@ contains
     end do
     call mpas_log_write('MPAS dynamics stop timestep')
     stop_time = MPI_Wtime()
-    mpasClock = mpasCLock + + (stop_time - start_time)
+    mpasClock = mpasClock + (stop_time - start_time)
 
   end subroutine ufs_mpas_run
 

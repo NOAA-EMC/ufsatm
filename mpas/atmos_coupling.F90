@@ -24,6 +24,9 @@ module atmos_coupling_mod
   public :: ufs_mpas_surface_update
   public :: ufs_mpas_ozone_init
 
+  !> Accumulated wall time (s) in the halo exchanges made by ufs_physics_to_mpas.
+  real(kind=R8KIND), public :: haloClock = 0._R8KIND
+
 contains
   !> #########################################################################################
   !> Procedure to populate CCPP data containers with MPAS pool data.
@@ -397,7 +400,7 @@ contains
     end do
     
     ! Update halo points.
-    call dyn_mpas_exchange_halo('scalars_tend',.true.)
+    call timed_exchange_halo('scalars_tend')
 
     !> #####################################################################################
     !> 2) Update MPAS tendency "tend_rtheta_phys".
@@ -418,7 +421,7 @@ contains
     end do
 
     ! Update halo points.
-    call dyn_mpas_exchange_halo('tend_rtheta_physics',.true.)
+    call timed_exchange_halo('tend_rtheta_physics')
 
     !> #####################################################################################
     !> 3) Update MPAS tendency "tend_ru_phys".
@@ -436,8 +439,8 @@ contains
     end do
 
     ! Next, update the halo points of the scratch arrays.
-    call dyn_mpas_exchange_halo('tend_uzonal',.true.)
-    call dyn_mpas_exchange_halo('tend_umerid',.true.)
+    call timed_exchange_halo('tend_uzonal')
+    call timed_exchange_halo('tend_umerid')
 
     ! Finally, compute wind tendency at grid-edges.
     call tend_toEdges(mesh_pool, tend_uzonal, tend_umerid, tend_u_phys)
@@ -450,7 +453,7 @@ contains
     end do
 
     ! Update halo points.
-    call dyn_mpas_exchange_halo('tend_ru_physics',.true.)
+    call timed_exchange_halo('tend_ru_physics')
 
     !> #####################################################################################
     !> 4) Stochastic physics (non-hydrostatic physics)
@@ -490,6 +493,21 @@ contains
     nullify (tend_phys)
 
   end subroutine ufs_physics_to_mpas
+
+  !> #########################################################################################
+  !> Procedure to update the halo of an MPAS field and add the time spent to haloClock.
+  !>
+  !> #########################################################################################
+  subroutine timed_exchange_halo(field_name)
+    use mpi_f08, only : MPI_Wtime
+    character(len=*), intent(in) :: field_name
+    real(kind=R8KIND) :: start_time
+
+    start_time = MPI_Wtime()
+    call dyn_mpas_exchange_halo(field_name, .true.)
+    haloClock = haloClock + (MPI_Wtime() - start_time)
+
+  end subroutine timed_exchange_halo
 
   !> #########################################################################################
   !> Procedure to compute diabatic heating tendency from microphysics and store in MPAS pool.

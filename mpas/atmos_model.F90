@@ -9,7 +9,7 @@ module atmos_model_mod
   use mpi_f08
   ! MPAS 
   use MPAS_typedefs,         only : MPAS_kind_phys => kind_phys
-  use mpas_kind_types,       only : RKIND
+  use mpas_kind_types,       only : RKIND, R8KIND
   use ufs_mpas_constituents, only : constituent_name, is_water_species, constituent_type
   ! CCPP
   use CCPP_data,             only : control      => GFS_control
@@ -88,9 +88,12 @@ module atmos_model_mod
        stream_list_diag, stream_list_mpasout, constituents_file, warm_start, invariant_filename,&
        restart_run, restart_filename, restart_phys_filename
 
-  ! Component Timers
-  real(MPAS_kind_phys) :: setupClock = 0., atmiClock = 0., radClock = 0., physClock = 0., &
-                          mpasClock = 0., mpClock = 0., outClock = 0.
+  ! Component Timers. Always 64-bit, 32-bit is too coarse for MPI_Wtime().
+  real(R8KIND) :: setupClock = 0., atmiClock = 0., radClock = 0., physClock = 0., &
+                  mpasClock = 0., mpClock = 0., outClock = 0.
+  ! MPAS-CCPP coupling timers
+  real(R8KIND) :: toPhysClock = 0., fromPhysClock = 0., toMpClock = 0., fromMpClock = 0., &
+                  sfcClock = 0., diagClock = 0., physRstClock = 0.
 
 contains
   !> #########################################################################################
@@ -137,7 +140,7 @@ contains
     integer :: lonr, latr
     real(RKIND), allocatable :: p_ref(:)
     logical :: file_exists
-    real(MPAS_kind_phys) :: start_time, stop_time
+    real(R8KIND) :: start_time, stop_time
     integer              :: nConstituents   !< Number of constituents (tracers).
     integer              :: nwat            !< number of hydrometeors in dcyore (including water vapor)
     integer              :: bdat(8)         !< model begin date in GFS format   (same as idat)
@@ -447,7 +450,6 @@ contains
   !>
   !> #########################################################################################
   subroutine atmos_model_end(Atmos)
-    use ufs_mpas_tools,      only : stringify
     use ufs_mpas_io_lbc,     only : ufs_mpas_close_lbc
     type (atmos_control_type), intent(inout) :: Atmos
     ! Locals
@@ -460,17 +462,7 @@ contains
        if (ierr/=0) call mpas_log_write(subname // " ERROR: Call to CCPP final step failed",messageType=MPAS_LOG_CRIT)
     endif
     
-    call mpas_log_write('------------------------------------------------------------------')
-    call mpas_log_write('UFSATM-MPAS Timing Information (seconds):')
-    call mpas_log_write('Total runtime:             '// stringify([setupClock+atmiClock+radClock+physClock+mpasClock+mpClock+outClock]))
-    call mpas_log_write('Time-Step Setup:           '// stringify([setupClock]))
-    call mpas_log_write('ATMosphere Initialization: '// stringify([atmiClock]))
-    call mpas_log_write('CCPP Radiation:            '// stringify([radClock]))
-    call mpas_log_write('CCPP Physics:              '// stringify([physClock]))
-    call mpas_log_write('MPAS Dynamics:             '// stringify([mpasClock]))
-    call mpas_log_write('CCPP Microphysics:         '// stringify([mpClock]))
-    call mpas_log_write('MPAS Output                '// stringify([outClock]))
-    call mpas_log_write('------------------------------------------------------------------')
+    call write_timing_table()
 
     ! Close any open files
     close(unit=mpas_logfile_funit)
@@ -478,6 +470,61 @@ contains
     call ufs_mpas_close_lbc()
 
   end subroutine atmos_model_end
+
+  !> #########################################################################################
+  !> Procedure to write the component timers to the MPAS log.
+  !> Must be called by all forecast tasks (MPI reductions).
+  !>
+  !> #########################################################################################
+  subroutine write_timing_table()
+    use atmos_coupling_mod, only : haloClock
+    use module_mpas_config, only : fcst_mpi_comm
+    ! Locals
+    integer, parameter :: nClocks = 16
+    character(len=36)  :: labels(nClocks)
+    real(R8KIND)       :: clocks(nClocks), cmin(nClocks), cmax(nClocks), csum(nClocks)
+    character(len=128) :: msg
+    integer            :: i, ntasks, ierr
+
+    labels(1)  = 'Total runtime:'                      ; clocks(1)  = 0._R8KIND
+    labels(2)  = 'Time-Step Setup:'                    ; clocks(2)  = setupClock
+    labels(3)  = 'ATMosphere Initialization:'          ; clocks(3)  = atmiClock
+    labels(4)  = 'CCPP Radiation:'                     ; clocks(4)  = radClock
+    labels(5)  = 'CCPP Physics:'                       ; clocks(5)  = physClock
+    labels(6)  = 'MPAS Dynamics:'                      ; clocks(6)  = mpasClock
+    labels(7)  = 'CCPP Microphysics:'                  ; clocks(7)  = mpClock
+    labels(8)  = 'MPAS Output:'                        ; clocks(8)  = outClock
+    labels(9)  = 'CCPP Restart Output:'                ; clocks(9)  = physRstClock
+    labels(10) = 'Coupling, MPAS to Physics:'          ; clocks(10) = toPhysClock
+    labels(11) = 'Coupling, Physics to MPAS:'          ; clocks(11) = fromPhysClock
+    labels(12) = 'Coupling, MPAS to Microphysics:'     ; clocks(12) = toMpClock
+    labels(13) = 'Coupling, Microphysics to MPAS:'     ; clocks(13) = fromMpClock
+    labels(14) = 'Coupling, Surface/Ozone Updates:'    ; clocks(14) = sfcClock
+    labels(15) = 'Coupling, Diagnostics Copy:'         ; clocks(15) = diagClock
+    ! Already included in "Coupling, Physics to MPAS", so not part of the total.
+    labels(16) = '  Halo Exchange in Physics to MPAS:' ; clocks(16) = haloClock
+    clocks(1)  = sum(clocks(2:15))
+
+    call MPI_Comm_size(fcst_mpi_comm, ntasks, ierr)
+    call MPI_Reduce(clocks, cmin, nClocks, MPI_REAL8, MPI_MIN, 0, fcst_mpi_comm, ierr)
+    call MPI_Reduce(clocks, cmax, nClocks, MPI_REAL8, MPI_MAX, 0, fcst_mpi_comm, ierr)
+    call MPI_Reduce(clocks, csum, nClocks, MPI_REAL8, MPI_SUM, 0, fcst_mpi_comm, ierr)
+
+    ! Only the master task writes to the MPAS log; the reductions are only defined there.
+    call MPI_Comm_rank(fcst_mpi_comm, i, ierr)
+    if (i /= 0) return
+
+    call mpas_log_write(repeat('-', 92))
+    call mpas_log_write('UFSATM-MPAS Timing Information (seconds, over forecast tasks):')
+    write(msg, '(a36,4a14)') ' ', 'task 0', 'min', 'mean', 'max'
+    call mpas_log_write(msg)
+    do i = 1, nClocks
+       write(msg, '(a36,4f14.6)') labels(i), clocks(i), cmin(i), csum(i)/ntasks, cmax(i)
+       call mpas_log_write(msg)
+    end do
+    call mpas_log_write(repeat('-', 92))
+
+  end subroutine write_timing_table
 
   !> #########################################################################################
   !> Procedure to call atmospheric radiation and physics groups (CCPP).
@@ -491,7 +538,7 @@ contains
     type (atmos_control_type), intent(inout) :: Atmos
     ! Locals
     integer :: ierr
-    real(MPAS_kind_phys) :: start_time, stop_time
+    real(R8KIND) :: start_time, stop_time
     character(len=*), parameter :: subname = 'atmos_model::atmos_model_radiation_physics'
     integer :: jdat(8), rc, doy, moy, dom
     integer :: i, k
@@ -508,12 +555,18 @@ contains
     if (doy /= doyc) then
        call ESMF_TimeGet(Atmos%CurrTime, MM=moy, rc=rc)
        call ESMF_TimeGet(Atmos%CurrTime, DD=dom, rc=rc)
+       start_time = MPI_Wtime()
        call ufs_mpas_surface_update(dom, moy, control, surface)
+       stop_time = MPI_Wtime()
+       sfcClock = sfcClock + (stop_time - start_time)
        doyc = doy
     endif
 
     ! Populate physics inputs with MPAS data.
+    start_time = MPI_Wtime()
     call ufs_mpas_to_physics(statein, stateout, surface, radiation, mpas_from_ufs_cnst)
+    stop_time = MPI_Wtime()
+    toPhysClock = toPhysClock + (stop_time - start_time)
 
     ! Call CCPP Timestep_initialize Group
     start_time = MPI_Wtime()
@@ -525,7 +578,10 @@ contains
     ! Initialize prognostic ozone tracer. Not needed for restart, since o3mmr comes from restart files.
     ! DJS2026: UFS-MPAS ICs should include ozone?
     if (control%first_time_step .and. .not. control%restart) then
+       start_time = MPI_Wtime()
        call ufs_mpas_ozone_init(control, tbd, statein, stateout, mpas_from_ufs_cnst)
+       stop_time = MPI_Wtime()
+       sfcClock = sfcClock + (stop_time - start_time)
     end if
     
     ! Call CCPP Radiation Group
@@ -544,13 +600,22 @@ contains
     physClock = physClock + (stop_time - start_time)
 
     ! Update radiative surface properties from LSM
+    start_time = MPI_Wtime()
     call ufs_mpas_sfc_rad_update(surface, control)
+    stop_time = MPI_Wtime()
+    sfcClock = sfcClock + (stop_time - start_time)
 
     ! Populate MPAS pools with physics data (for diagnostics).
+    start_time = MPI_Wtime()
     call ufs_mpas_phys_diag(statein, control, radiation, diag, tbd, surface, coupling)
+    stop_time = MPI_Wtime()
+    diagClock = diagClock + (stop_time - start_time)
 
     ! Prepare MPAS dycore inputs with CCPP physics outputs.
+    start_time = MPI_Wtime()
     call ufs_physics_to_mpas(stateout, mpas_from_ufs_cnst)
+    stop_time = MPI_Wtime()
+    fromPhysClock = fromPhysClock + (stop_time - start_time)
 
   end subroutine atmos_model_radiation_physics
 
@@ -578,10 +643,13 @@ contains
     ! Locals
     integer :: ierr
     character(len=*), parameter :: subname = 'atmos_model::atmos_model_microphysics'
-    real(MPAS_kind_phys) :: start_time, stop_time
+    real(R8KIND) :: start_time, stop_time
 
     ! Prepare CCPP microphysics inputs with MPAS dycore outputs.
+    start_time = MPI_Wtime()
     call ufs_mpas_to_microphysics(stateout, statein, mpas_from_ufs_cnst)
+    stop_time = MPI_Wtime()
+    toMpClock = toMpClock + (stop_time - start_time)
 
     ! Call CCPP Microphysics Group
     ! NOT YET IMPLEMENTED in SDF
@@ -599,7 +667,10 @@ contains
     setupClock = setupClock + (stop_time - start_time)
 
     ! Prepare MPAS dycore inputs with CCPP physics outputs.
+    start_time = MPI_Wtime()
     call ufs_microphysics_to_mpas(stateout, mpas_from_ufs_cnst)
+    stop_time = MPI_Wtime()
+    fromMpClock = fromMpClock + (stop_time - start_time)
 
     control % first_time_step = .false.
 
@@ -631,16 +702,23 @@ contains
     type (atmos_control_type), intent(inout) :: Atmos
     character(len=*), parameter :: subname = 'atmos_model::atmos_model_output'
     character(len=64) :: timestamp
+    real(R8KIND) :: start_time, stop_time
     if (.not. dycore_only) then
+       start_time = MPI_Wtime()
        call ufs_mpas_phys_diag(statein, control, radiation, diag, tbd, surface, coupling)
        ! Copy the CCPP land-surface/PBL state into the MPAS pools before writing a history
        ! (output) or mpasout (da_state) file
        if (ufs_mpas_history_due() .or. ufs_mpas_mpasout_due()) then
           call ufs_mpas_fill_mpasout(statein, control, diag, surface, coupling)
        endif
+       stop_time = MPI_Wtime()
+       diagClock = diagClock + (stop_time - start_time)
        ! CCPP physics state for a restart, next to the MPAS restart file written below.
        if (ufs_mpas_restart_due(timestamp)) then
+          start_time = MPI_Wtime()
           call ufs_mpas_write_phys_restart(trim(timestamp), debug)
+          stop_time = MPI_Wtime()
+          physRstClock = physRstClock + (stop_time - start_time)
        endif
     endif
     call ufs_mpas_write_streams(outClock, debug, phys_diag)
