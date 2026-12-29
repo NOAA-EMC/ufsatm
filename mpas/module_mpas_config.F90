@@ -173,9 +173,4 @@ module module_mpas_config
   integer :: nEdgesGlobal     ! global number of edges
   integer :: nVerticesGlobal  ! global number of vertices
 
-  !> GridCell Longitue/Latitue/Area
-  real(r4), allocatable :: latCellGlobal(:)
-  real(r4), allocatable :: lonCellGlobal(:)
-  real(r4), allocatable :: areaCellGlobal(:)
-
 end module module_mpas_config

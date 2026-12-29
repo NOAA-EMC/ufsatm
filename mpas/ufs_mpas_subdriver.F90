@@ -27,7 +27,6 @@ module ufs_mpas_subdriver
   use module_mpas_config, only : nCellsGlobal, nEdgesGlobal, nVerticesGlobal
   use module_mpas_config, only : nEdgesSolve, nVerticesSolve, nVertLevelsSolve
   use module_mpas_config, only : dt_atmos, n_atmos
-  use module_mpas_config, only : latCellGlobal, lonCellGlobal, areaCellGlobal
   use module_mpas_config, only : nml_filename, nml_funit
   use module_mpas_config, only : mpas_output_times, mpas_restart_times, mpas_mpasout_times
   use module_mpas_config, only : out_file_index, restart_file_index, mpasout_file_index
@@ -82,6 +81,7 @@ contains
     use mpas_timekeeping,           only : mpas_NOW
     ! PIO
     use pio,                        only : pio_global, pio_get_att, pio_closefile, file_desc_t
+    use module_mpas_config,         only : latCell, lonCell
     ! Arguments
     integer,          intent(in   ) :: me, master
     type(MPI_Comm),   intent(in   ) :: mpicomm
@@ -317,9 +317,12 @@ contains
     ! Setup constants
     call mpas_constants_compute_derived()
 
-    ! Set MPAS mesh lon/lat/area.
-    allocate(latCellGlobal(nCellsGlobal), lonCellGlobal(nCellsGlobal), areaCellGlobal(nCellsGlobal))
-    call ufs_mpas_get_global_coords(latCellGlobal, lonCellGlobal, areaCellGlobal)
+    ! Coordinates of this task's cells (atmos_model sets up the physics columns from them;
+    ! nCellsSolve is set by ufs_mpas_get_global_dims).
+    call mpas_pool_get_subpool(domain_ptr % blocklist % structs, 'mesh', mesh)
+    call mpas_pool_get_array(mesh, 'latCell', latCell)
+    call mpas_pool_get_array(mesh, 'lonCell', lonCell)
+    nullify(mesh)
 
     !
     ! Read in MPAS Stream_list file(s) (master processor only in ufs_mpas_read_stream_lists).
@@ -1387,96 +1390,6 @@ contains
        call mpas_log_write('   mpas_sppt_stochini                  = '//log2str(mpas_stochini))
     end if
  end subroutine read_mpas_namelist
-!> ########################################################################################
- !>
- !> \brief  Returns global coordinate arrays
- !> \author Michael Duda
- !> \date   22 August 2019
- !> \details
- !>  This routine returns on all tasks arrays of latitude, longitude, and cell
- !>  area for all (global) cells.
- !>
- !>  It is assumed that latCellGlobal, lonCellGlobal, and areaCellGlobal have
- !>  been allocated by the caller with a size equal to the global number of
- !>  cells in the mesh.
- !>
- !> \update: Dustin Swales April 2025 - Modified for use in UWM
- !>
- !> ########################################################################################
- subroutine ufs_mpas_get_global_coords(latCellGlobal, lonCellGlobal, areaCellGlobal)
-   use mpas_pool_routines, only : mpas_pool_get_subpool, mpas_pool_get_dimension, mpas_pool_get_array
-   use mpas_derived_types, only : mpas_pool_type
-   use mpas_kind_types,    only : RKIND
-   use mpas_dmpar,         only : mpas_dmpar_sum_int, mpas_dmpar_max_real_array
-   use module_mpas_config, only : nCellsSolve, latCell, lonCell
-   use mpas_log,           only : mpas_log_write
-   use mpas_derived_types, only : MPAS_LOG_ERR, MPAS_LOG_WARN, MPAS_LOG_CRIT
-
-   real (kind=RKIND), dimension(:), intent(out) :: latCellGlobal
-   real (kind=RKIND), dimension(:), intent(out) :: lonCellGlobal
-   real (kind=RKIND), dimension(:), intent(out) :: areaCellGlobal
-
-   integer :: iCell
-
-   integer, dimension(:), pointer :: indexToCellID
-
-   type (mpas_pool_type), pointer :: meshPool
-   integer :: nCellsGlobal,ierr
-
-   real (kind=RKIND), dimension(:), pointer :: areaCell
-   real (kind=RKIND), dimension(:), pointer :: temp
-
-   character(len=*), parameter :: subname = 'ufs_mpas_io::ufs_mpas_get_global_coords'
-
-
-   call mpas_pool_get_subpool(domain_ptr % blocklist % structs, 'mesh', meshPool)
-   call mpas_pool_get_dimension(meshPool, 'nCellsSolve', nCellsSolve)
-   call mpas_pool_get_array(meshPool, 'indexToCellID', indexToCellID)
-   call mpas_pool_get_array(meshPool, 'latCell', latCell)
-   call mpas_pool_get_array(meshPool, 'lonCell', lonCell)
-   call mpas_pool_get_array(meshPool, 'areaCell', areaCell)
-
-   call mpas_dmpar_sum_int(domain_ptr % dminfo, nCellsSolve, nCellsGlobal)
-
-   ! check: size(latCellGlobal) ?= nCellsGlobal
-   allocate(temp(nCellsGlobal), stat=ierr)
-   if ( ierr /= 0 ) then
-      call mpas_log_write(subname // " failed to allocate temp array", messageType=MPAS_LOG_CRIT)
-   endif
-
-   !
-   ! latCellGlobal
-   !
-   temp(:) = -huge(temp(0))
-   do iCell=1,nCellsSolve
-      temp(indexToCellID(iCell)) = latCell(iCell)
-   end do
-
-   call mpas_dmpar_max_real_array(domain_ptr % dminfo, nCellsGlobal, temp, latCellGlobal)
-
-   !
-   ! lonCellGlobal
-   !
-   temp(:) = -huge(temp(0))
-   do iCell=1,nCellsSolve
-      temp(indexToCellID(iCell)) = lonCell(iCell)
-   end do
-
-   call mpas_dmpar_max_real_array(domain_ptr % dminfo, nCellsGlobal, temp, lonCellGlobal)
-
-   !
-   ! areaCellGlobal
-   !
-   temp(:) = -huge(temp(0))
-   do iCell=1,nCellsSolve
-      temp(indexToCellID(iCell)) = areaCell(iCell)
-   end do
-
-   call mpas_dmpar_max_real_array(domain_ptr % dminfo, nCellsGlobal, temp, areaCellGlobal)
-
-   deallocate(temp)
-
- end subroutine ufs_mpas_get_global_coords
 
  !> ########################################################################################
  !>

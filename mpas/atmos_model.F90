@@ -33,7 +33,7 @@ module atmos_model_mod
   use module_mpas_config,    only : stream_list_history, stream_list_restart, stream_list_diag, stream_list_mpasout
   use module_mpas_config,    only : warm_start
   use module_mpas_config,    only : restart_run, restart_filename, restart_phys_filename
-  use module_mpas_config,    only : lonCell, latCell, areaCellGlobal
+  use module_mpas_config,    only : lonCell, latCell
   use module_mpas_config,    only : mpas_errfile_funit, mpas_errfilename
   use module_mpas_config,    only : mpas_logfile_funit, mpas_logfilename
   use module_mpas_config,    only : nml_filename, nml_funit
