@@ -218,6 +218,10 @@ contains
             if (i == 1) call mpas_pool_add_dimension(statePool, 'index_ng', j)
             call mpas_add_att(scalarsField % attLists(j) % attList, 'units', 'kg^{-1}')
             call mpas_add_att(scalarsField % attLists(j) % attList, 'long_name', 'Cloud graupel number concentration')
+          elseif (scalarsField % constituentNames(j) == 'volg') then
+            if (i == 1) call mpas_pool_add_dimension(statePool, 'index_volg', j)
+            call mpas_add_att(scalarsField % attLists(j) % attList, 'units', 'm^3 kg^{-1}')
+            call mpas_add_att(scalarsField % attLists(j) % attList, 'long_name', 'Graupel particle volume')
           elseif (scalarsField % constituentNames(j) == 'nifa') then
             if (i == 1) call mpas_pool_add_dimension(statePool, 'index_nifa', j)
             call mpas_add_att(scalarsField % attLists(j) % attList, 'units', 'kg^{-1}')

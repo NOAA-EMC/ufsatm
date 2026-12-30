@@ -51,8 +51,10 @@ module module_mpas_config
   !>
   integer :: out_file_index     = 1
   integer :: restart_file_index = 1
+  integer :: mpasout_file_index = 1
   type (MPAS_Time_Type), allocatable :: mpas_output_times(:)
   type (MPAS_Time_Type), allocatable :: mpas_restart_times(:)
+  type (MPAS_Time_Type), allocatable :: mpas_mpasout_times(:)
 
   !> Calendar type
   character(17)            :: calendar='                 '
@@ -60,8 +62,30 @@ module module_mpas_config
   !> MPAS Initial Condition file (via UFSATM NML)
   character(len=256) :: ic_filename=""
 
-  !> MPAS Lateral Boundary Condition file (via UFSATM NML)
-  character(len=256) :: lbc_filename=""
+  !> MPAS invariant (static) file (via UFSATM NML), for a warm start only. It provides the mesh
+  !> and the static fields, which an mpasout file does not have. It must be set, and differ from
+  !> ic_filename. A cold start ignores it and reads everything from ic_filename (init.nc).
+  character(len=256) :: invariant_filename=""
+
+  !> Warm start (cycling) from an mpasout (da_state) file given as ic_filename (via UFSATM NML)
+  logical            :: warm_start = .false.
+
+  !> Restart (continue a forecast) from the restart files written at restart_fh (via UFSATM
+  !> NML): the dynamics (restart.<t>.nc) and the CCPP physics (restart_phys.<t>.nc). The
+  !> model clock must start at the restart time (fhrot in model_configure).
+  logical            :: restart_run = .false.
+  character(len=256) :: restart_filename = "restart.nc"
+  character(len=256) :: restart_phys_filename = "restart_phys.nc"
+
+  !> MPAS Lateral Boundary Condition file(s) (via UFSATM NML)
+  integer, parameter :: max_lbc_files = 1000
+  character(len=256) :: lbc_filename(max_lbc_files) = ""
+  character(len=256), allocatable :: lbc_filenames(:)
+  logical :: lbc_file_is_open = .false.
+  !> LBC record keeping
+  integer :: lbc_file_index  = 0
+  integer :: lbc_file_nrec   = 0
+  integer :: lbc_file_record = 0
 
   !> MPAS GWD file
   character(len=256) :: oro_filename="none"
@@ -70,9 +94,15 @@ module module_mpas_config
   character(len=256) :: stream_list_history=""
   character(len=256) :: stream_list_restart=""
   character(len=256) :: stream_list_diag=""
+  character(len=256) :: stream_list_mpasout=""
   integer :: stream_list_history_funit
   integer :: stream_list_restart_funit
   integer :: stream_list_diag_funit
+  integer :: stream_list_mpasout_funit
+  integer, allocatable :: stream_list_history_indices(:)
+  integer, allocatable :: stream_list_restart_indices(:)
+  integer, allocatable :: stream_list_diag_indices(:)
+  integer, allocatable :: stream_list_mpasout_indices(:)
   
   !> MPAS tracer file (via UFSATM NML)
   character(len=256) :: tracer_filename="tracer_table"
@@ -98,6 +128,7 @@ module module_mpas_config
   type(iosystem_desc_t), pointer :: pio_subsystem_output
   type(iosystem_desc_t), pointer :: pio_subsystem_restart
   type(file_desc_t), target :: pioid_ic
+  type(file_desc_t), target :: pioid_invariant
   type(file_desc_t), target :: pioid_lbc
   type(file_desc_t), target :: pioid_oro
   type(file_desc_t), target :: pioid_output
@@ -141,10 +172,5 @@ module module_mpas_config
   integer :: nCellsGlobal     ! global number of cells/columns
   integer :: nEdgesGlobal     ! global number of edges
   integer :: nVerticesGlobal  ! global number of vertices
-
-  !> GridCell Longitue/Latitue/Area
-  real(r4), allocatable :: latCellGlobal(:)
-  real(r4), allocatable :: lonCellGlobal(:)
-  real(r4), allocatable :: areaCellGlobal(:)
 
 end module module_mpas_config

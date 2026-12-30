@@ -297,7 +297,15 @@ if (MPAS)
     mpas/atmos_coupling.F90
     mpas/ufs_mpas_tools.F90
     mpas/ufs_mpas_subdriver.F90
-    mpas/ufs_mpas_io.F90
+    mpas/io/ufs_mpas_io.F90
+    mpas/io/ufs_mpas_io_mod.F90
+    mpas/io/ufs_mpas_io_cold.F90
+    mpas/io/ufs_mpas_io_mpasout.F90
+    mpas/io/ufs_mpas_io_diag.F90
+    mpas/io/ufs_mpas_io_lbc.F90
+    mpas/io/ufs_mpas_io_restart.F90
+    mpas/io/ufs_mpas_io_phys_restart.F90
+    mpas/io/ufs_mpas_io_history.F90
     mpas/ezxml_mod.F90
     mpas/ufs_mpas_boundaries.F90
     mpas/ufs_mpas_constituents.F90
@@ -306,7 +314,14 @@ if (MPAS)
     ${ufs_srcs}
     ccpp/data/MPAS_typedefs.F90
     ccpp/driver/MPAS_init.F90
+    # FV3 physics/surface restart field lists, reused for the UFS-MPAS physics restart
+    # (ufs_mpas_io_phys_restart). Only their non-FMS-I/O routines are called.
+    ccpp/driver/GFS_diagnostics.F90
+    ccpp/driver/GFS_restart.F90
+    io/fv3atm_common_io.F90
+    io/fv3atm_sfc_io.F90
     )
+  set_property(SOURCE ccpp/driver/GFS_diagnostics.F90 APPEND PROPERTY COMPILE_OPTIONS "-O0")
   add_dependencies(${DYCORE_TARGET} mpas mpasccpp stochastic_physics)
   target_include_directories(${DYCORE_TARGET} PRIVATE
     ${CMAKE_BINARY_DIR}/stochastic_physics/mod

@@ -1,409 +1,19 @@
 !> ###########################################################################################
 !> \file ufs_mpas_io.F90
 !>
-!> Routines from the subdrivers for MPAS-A and CAM-SIMA have been adopted/modified here for
-!> use within the UFS Weather Model for input/output.
-!> 
-!> MPAS-A Subdriver:    MPAS-Model/src/driver/mpas_subdriver.F
-!> CAM-CESM (external): src/dynamics/mpas/driver/cam_mpas_subdriver.F90
-!>                      (https://github.com/ESCOMP/CAM/blob/cam_development/)
-!> CAM-SIMA (external): src/dynamics/mpas/driver/dyn_mpas_subdriver.F90
-!>                      (https://github.com/ESCOMP/CAM-SIMA/blob/development/)
-!>
-!>
 !> ###########################################################################################
 module ufs_mpas_io
-  use mpas_derived_types,  only : core_type, domain_type, mpas_Clock_type
-  use mpas_derived_types,  only : MPAS_Time_Type
-  use mpas_kind_types,     only : StrKIND,RKIND
-  use mpas_log,            only : mpas_log_write
-  use mpas_derived_types,  only : MPAS_LOG_CRIT, MPAS_LOG_WARN
-  use module_mpas_config,  only : pio_iotype, pio_stride, pio_numiotasks, pio_iodesc
-  use module_mpas_config,  only : lbc_filename,        pioid_lbc,      pio_subsystem_lbc
-  use module_mpas_config,  only : ic_filename,         pioid_ic,       pio_subsystem_ic
-  use module_mpas_config,  only : oro_filename,        pioid_oro,      pio_subsystem_oro
-  use module_mpas_config,  only :                      pioid_restart,  pio_subsystem_restart
-  use module_mpas_config,  only :                      pioid_output,   pio_subsystem_output
-  use module_mpas_config,  only : stream_list_history, stream_list_history_funit
-  use module_mpas_config,  only : stream_list_diag,    stream_list_diag_funit
-  use module_mpas_config,  only : stream_list_restart, stream_list_restart_funit
-  use module_mpas_config,  only : TIMELEVEL_NOW
-  use ufs_mpas_tools,      only : stringify
   use mpi_f08
+  use mpas_kind_types,     only : StrKIND, RKIND
+  use ufs_mpas_io_mpasout, only : mpasout_var_info_list
+  use ufs_mpas_io_diag,    only : diag_phys_var_info_list
+  use ufs_mpas_io_lbc,     only : lbc_in_var_info_list
+  use ufs_mpas_io_restart, only : restart_var_info_list
+  use ufs_mpas_io_history, only : history_var_info_list
+  use ufs_mpas_io_cold,    only : invariant_var_info_list, input_var_info_list
+  use ufs_mpas_io_cold,	   only	: ugwp_oro_data_var_info_list, sfc_input_var_info_list
+  use ufs_mpas_io_mod,     only : var_info_type, domain_ptr, clock
   implicit none
-
-  !
-  type(core_type),       pointer :: corelist   => null()
-  type(domain_type),     pointer :: domain_ptr => null()
-  type(mpas_Clock_type), pointer :: clock      => null()
-
-  !> #########################################################################################
-  !>
-  !> #########################################################################################
-  type :: var_info_type
-     character(64) :: name = ''
-     character(10) :: type = ''
-     integer :: rank = 0
-  end type var_info_type
-
-  !> #########################################################################################
-  !> These variable lists are set at runtime via the stream_list.atmosphere.STREAM files.
-  !>
-  !> #########################################################################################
-  integer, allocatable :: stream_list_history_indices(:)
-  integer, allocatable :: stream_list_restart_indices(:)
-  integer, allocatable :: stream_list_diag_indices(:)
-
-  !> #########################################################################################
-  !> This list corresponds to the "lbc_in" stream in core_atmosphere/Registry.xml
-  !> It consists of variables that are members of the "lbc" structure.
-  !> #########################################################################################
-  type(var_info_type), parameter :: lbc_in_var_info_list(*) = [ &
-       var_info_type('xtime'                           , 'character' , 0), &
-       var_info_type('lbc_u'                           , 'real'      , 2), &
-       var_info_type('lbc_w'                           , 'real'      , 2), &
-       var_info_type('lbc_rho'                         , 'real'      , 2), &
-       var_info_type('lbc_theta'                       , 'real'      , 2), &
-       var_info_type('lbc_scalars'                     , 'real'      , 3)  &
-       ]
-
-  !> #########################################################################################
-  !> This list corresponds to the "invariant" stream in MPAS registry.
-  !> It consists of variables that are members of the "mesh" structure.
-  !> #########################################################################################
-  type(var_info_type), parameter :: invariant_var_info_list(*) = [ &
-       var_info_type('angleEdge'                       , 'real'      , 1), &
-       var_info_type('areaCell'                        , 'real'      , 1), &
-       var_info_type('areaTriangle'                    , 'real'      , 1), &
-       var_info_type('bdyMaskCell'                     , 'integer'   , 1), &
-       var_info_type('bdyMaskEdge'                     , 'integer'   , 1), &
-       var_info_type('bdyMaskVertex'                   , 'integer'   , 1), &
-       var_info_type('cellTangentPlane'                , 'real'      , 3), &
-       var_info_type('cellsOnCell'                     , 'integer'   , 2), &
-       var_info_type('cellsOnEdge'                     , 'integer'   , 2), &
-       var_info_type('cellsOnVertex'                   , 'integer'   , 2), &
-       var_info_type('cf1'                             , 'real'      , 0), &
-       var_info_type('cf2'                             , 'real'      , 0), &
-       var_info_type('cf3'                             , 'real'      , 0), &
-       var_info_type('coeffs_reconstruct'              , 'real'      , 3), &
-       var_info_type('dcEdge'                          , 'real'      , 1), &
-       var_info_type('deriv_two'                       , 'real'      , 3), &
-       var_info_type('dss'                             , 'real'      , 2), &
-       var_info_type('dvEdge'                          , 'real'      , 1), &
-       var_info_type('dzu'                             , 'real'      , 1), &
-       var_info_type('edgeNormalVectors'               , 'real'      , 2), &
-       var_info_type('edgesOnCell'                     , 'integer'   , 2), &
-       var_info_type('edgesOnEdge'                     , 'integer'   , 2), &
-       var_info_type('edgesOnVertex'                   , 'integer'   , 2), &
-       var_info_type('fEdge'                           , 'real'      , 1), &
-       var_info_type('fVertex'                         , 'real'      , 1), &
-       var_info_type('fzm'                             , 'real'      , 1), &
-       var_info_type('fzp'                             , 'real'      , 1), &
-       var_info_type('indexToCellID'                   , 'integer'   , 1), &
-       var_info_type('indexToEdgeID'                   , 'integer'   , 1), &
-       var_info_type('indexToVertexID'                 , 'integer'   , 1), &
-       var_info_type('kiteAreasOnVertex'               , 'real'      , 2), &
-       var_info_type('latCell'                         , 'real'      , 1), &
-       var_info_type('latEdge'                         , 'real'      , 1), &
-       var_info_type('latVertex'                       , 'real'      , 1), &
-       var_info_type('localVerticalUnitVectors'        , 'real'      , 2), &
-       var_info_type('lonCell'                         , 'real'      , 1), &
-       var_info_type('lonEdge'                         , 'real'      , 1), &
-       var_info_type('lonVertex'                       , 'real'      , 1), &
-       var_info_type('meshDensity'                     , 'real'      , 1), &
-       var_info_type('nEdgesOnCell'                    , 'integer'   , 1), &
-       var_info_type('nEdgesOnEdge'                    , 'integer'   , 1), &
-       var_info_type('nominalMinDc'                    , 'real'      , 0), &
-       var_info_type('qv_init'                         , 'real'      , 1), &
-       var_info_type('rdzu'                            , 'real'      , 1), &
-       var_info_type('rdzw'                            , 'real'      , 1), &
-       var_info_type('soiltemp'                        , 'real'      , 1), &
-       var_info_type('t_init'                          , 'real'      , 2), &
-       var_info_type('u_init'                          , 'real'      , 1), &
-       var_info_type('v_init'                          , 'real'      , 1), &
-       var_info_type('verticesOnCell'                  , 'integer'   , 2), &
-       var_info_type('verticesOnEdge'                  , 'integer'   , 2), &
-       var_info_type('weightsOnEdge'                   , 'real'      , 2), &
-       var_info_type('xCell'                           , 'real'      , 1), &
-       var_info_type('xEdge'                           , 'real'      , 1), &
-       var_info_type('xVertex'                         , 'real'      , 1), &
-       var_info_type('yCell'                           , 'real'      , 1), &
-       var_info_type('yEdge'                           , 'real'      , 1), &
-       var_info_type('yVertex'                         , 'real'      , 1), &
-       var_info_type('zCell'                           , 'real'      , 1), &
-       var_info_type('zEdge'                           , 'real'      , 1), &
-       var_info_type('zVertex'                         , 'real'      , 1), &
-       var_info_type('zb'                              , 'real'      , 3), &
-       var_info_type('zb3'                             , 'real'      , 3), &
-       var_info_type('zgrid'                           , 'real'      , 2), &
-       var_info_type('zxu'                             , 'real'      , 2), &
-       var_info_type('zz'                              , 'real'      , 2)  &
-       ]
-
-  !> #########################################################################################
-  !> This list corresponds to the "input" stream in MPAS registry.
-  !> It consists of variables that are members of the "diag" and "state" structure.
-  !> Only variables that are specific to the "input" stream are included.
-  !> #########################################################################################
-  type(var_info_type), parameter :: input_var_info_list(*) = [ &
-       var_info_type('Time'                            , 'real'      , 0), &
-       var_info_type('initial_time'                    , 'character' , 0), &
-       var_info_type('relhum'                          , 'real'      , 2), &
-       var_info_type('rho'                             , 'real'      , 2), &
-       var_info_type('rho_base'                        , 'real'      , 2), &
-       var_info_type('scalars'                         , 'real'      , 3), &
-       var_info_type('surface_pressure'                , 'real'      , 1), &
-       var_info_type('theta'                           , 'real'      , 2), &
-       var_info_type('theta_base'                      , 'real'      , 2), &
-       var_info_type('u'                               , 'real'      , 2), &
-       var_info_type('w'                               , 'real'      , 2), &
-       var_info_type('xtime'                           , 'character' , 0)  &
-       ]
-
-  !> #########################################################################################
-  !> This list corresponds to the "ugwp_oro_data_in" stream in MPAS registry.
-  !> It consists of variables that are members of the "sfc_input" structure.
-  !> #########################################################################################
-  type(var_info_type), parameter :: ugwp_oro_data_var_info_list(*) = [ &
-       var_info_type('var2dls'                         , 'real'      , 1), &
-       var_info_type('conls'                           , 'real'      , 1), &
-       var_info_type('oa1ls'                           , 'real'      , 1), &
-       var_info_type('oa2ls'                           , 'real'      , 1), &
-       var_info_type('oa3ls'                           , 'real'      , 1), &
-       var_info_type('oa4ls'                           , 'real'      , 1), &
-       var_info_type('ol1ls'                           , 'real'      , 1), &
-       var_info_type('ol2ls'                           , 'real'      , 1), &
-       var_info_type('ol3ls'                           , 'real'      , 1), &
-       var_info_type('ol4ls'                           , 'real'      , 1), &
-       var_info_type('var2dss'                         , 'real'      , 1), &
-       var_info_type('conss'                           , 'real'      , 1), &
-       var_info_type('oa1ss'                           , 'real'      , 1), &
-       var_info_type('oa2ss'                           , 'real'      , 1), &
-       var_info_type('oa3ss'                           , 'real'      , 1), &
-       var_info_type('oa4ss'                           , 'real'      , 1), &
-       var_info_type('ol1ss'                           , 'real'      , 1), &
-       var_info_type('ol2ss'                           , 'real'      , 1), &
-       var_info_type('ol3ss'                           , 'real'      , 1), &
-       var_info_type('ol4ss'                           , 'real'      , 1)  &
-       ]
-
-  !> #########################################################################################
-  !> This list corresponds to the "sfc_input" stream in MPAS registry.
-  !> It consists of variables that are members of the "sfc_input" structure.
-  !> Only variables needed to initialize the CCPP physics surface schemes are included.
-  !> #########################################################################################
-  type(var_info_type), parameter :: sfc_input_var_info_list(*) = [ &
-       var_info_type('isltyp'                          , 'integer'   , 1), &
-       var_info_type('ivgtyp'                          , 'integer'   , 1), &
-       var_info_type('sfc_albbck'                      , 'real'      , 1), &
-       var_info_type('skintemp'                        , 'real'      , 1), &
-       var_info_type('snow'                            , 'real'      , 1), &
-       var_info_type('snowc'                           , 'real'      , 1), &
-       var_info_type('snowh'                           , 'real'      , 1), &
-       var_info_type('sst'                             , 'real'      , 1), &
-       var_info_type('tmn'                             , 'real'      , 1), &
-       var_info_type('vegfra'                          , 'real'      , 1), &
-       var_info_type('seaice'                          , 'real'      , 1), &
-       var_info_type('xice'                            , 'real'      , 1), &
-       var_info_type('xland'                           , 'real'      , 1), &
-       var_info_type('dzs'                             , 'real'      , 2), &
-       var_info_type('zs'                              , 'real'      , 2), &
-       var_info_type('sh2o'                            , 'real'      , 2), &
-       var_info_type('smois'                           , 'real'      , 2), &
-       var_info_type('tslb'                            , 'real'      , 2), &
-       var_info_type('ter'                             , 'real'      , 1), &
-       var_info_type('landmask'                        , 'integer'   , 1), &
-       var_info_type('mminlu'                          , 'character' , 0), &
-       var_info_type('isice_lu'                        , 'integer'   , 0), &
-       var_info_type('iswater_lu'                      , 'integer'   , 0), &
-       var_info_type('shdmin'                          , 'real'      , 1), &
-       var_info_type('shdmax'                          , 'real'      , 1), &
-       var_info_type('snoalb'                          , 'real'      , 1), &
-       var_info_type('soiltemp'                        , 'real'      , 1), &
-       var_info_type('greenfrac'                       , 'real'      , 2), &
-       var_info_type('albedo12m'                       , 'real'      , 2), &
-       var_info_type('landusef'                        , 'real'      , 2), &
-       var_info_type('soilf'                           , 'real'      , 2), &
-       var_info_type('lai12m'                          , 'real'      , 2), &
-       var_info_type('canwat'                          , 'real'      , 1), &
-       var_info_type('soilcl1'                         , 'real'      , 1), &
-       var_info_type('soilcl2'                         , 'real'      , 1), &
-       var_info_type('soilcl3'                         , 'real'      , 1), &
-       var_info_type('soilcl4'                         , 'real'      , 1), &
-       var_info_type('var2d'                           , 'real'      , 1), &
-       var_info_type('con'                             , 'real'      , 1), &
-       var_info_type('oa1'                             , 'real'      , 1), &
-       var_info_type('oa2'                             , 'real'      , 1), &
-       var_info_type('oa3'                             , 'real'      , 1), &
-       var_info_type('oa4'                             , 'real'      , 1), &
-       var_info_type('ol1'                             , 'real'      , 1), &
-       var_info_type('ol2'                             , 'real'      , 1), &
-       var_info_type('ol3'                             , 'real'      , 1), &
-       var_info_type('ol4'                             , 'real'      , 1)  &
-       ]
-
-  !> #########################################################################################
-  !> This list corresponds to the "restart" stream in MPAS registry.
-  !> It consists of variables that are members of the "diag" and "state" structure.
-  !> Only variables that are specific to the "restart" stream are included.
-  !> #########################################################################################
-  type(var_info_type), parameter :: restart_var_info_list(*) = [ &
-       var_info_type('scalars'                         , 'real'      , 3), &
-       var_info_type('initial_time'                    , 'character' , 0), &
-       var_info_type('Time'                            , 'real'      , 0), &
-       var_info_type('u'                               , 'real'      , 2), &
-       var_info_type('w'                               , 'real'      , 2), &
-       var_info_type('rho_zz'                          , 'real'      , 2), &
-       var_info_type('theta_m'                         , 'real'      , 2), &
-       var_info_type('pressure_p'                      , 'real'      , 2), &
-       var_info_type('rho'                             , 'real'      , 2), &
-       var_info_type('theta'                           , 'real'      , 2), &
-       var_info_type('relhum'                          , 'real'      , 2), &
-       var_info_type('circulation'                     , 'real'      , 2), &
-       var_info_type('exner'                           , 'real'      , 2), &
-       var_info_type('exner_base'                      , 'real'      , 2), &
-       var_info_type('rtheta_base'                     , 'real'      , 2), &
-       var_info_type('pressure_base'                   , 'real'      , 2), &
-       var_info_type('rtheta_p'                        , 'real'      , 2), &
-       var_info_type('ru'                              , 'real'      , 2), &
-       var_info_type('ru_p'                            , 'real'      , 2), &
-       var_info_type('rw'                              , 'real'      , 2), &
-       var_info_type('rw_p'                            , 'real'      , 2), &
-       var_info_type('rho_p'                           , 'real'      , 2), &
-       var_info_type('surface_pressure'                , 'real'      , 1)  &
-    ]
-
-  !> #########################################################################################
-  !> This list corresponds to the "output" stream in MPAS registry.
-  !> It consists of variables that are members of the "diag" structure.
-  !> Only variables that are specific to the "output" stream are included.
-  !> #########################################################################################
-  type(var_info_type), parameter :: history_var_info_list(*) = [ &
-  var_info_type('stoch_pattern_sppt'              , 'real',       2), &
-       var_info_type('Time'                            , 'real'      , 0), &
-       var_info_type('initial_time'                    , 'character' , 0), &
-       var_info_type('divergence'                      , 'real'      , 2), &
-       var_info_type('pressure'                        , 'real'      , 2), &
-       var_info_type('relhum'                          , 'real'      , 2), &
-       var_info_type('rho'                             , 'real'      , 2), &
-       var_info_type('scalars'                         , 'real'      , 3), &
-       var_info_type('surface_pressure'                , 'real'      , 1), &
-       var_info_type('theta'                           , 'real'      , 2), &
-       var_info_type('u'                               , 'real'      , 2), &
-       var_info_type('uReconstructMeridional'          , 'real'      , 2), &
-       var_info_type('uReconstructZonal'               , 'real'      , 2), &
-       var_info_type('vorticity'                       , 'real'      , 2), &
-       var_info_type('w'                               , 'real'      , 2), &
-       var_info_type('zz'                              , 'real'      , 2)  &
-    ]
-
-  !> #########################################################################################
-  !> This list contains physics diagnostics.
-  !> It consists of variables that are members of the MPAS "diag_phys" structure.
-  !> For the UWM, we include these diagnostics in the MPAS "output" stream.
-  !> #########################################################################################
-  type(var_info_type), parameter :: diag_phys_var_info_list(*) = [ &
-       var_info_type('Time'                            , 'real'      , 0), &
-       var_info_type('initial_time'                    , 'character' , 0), &
-       var_info_type('swdnb'                           , 'real'      , 1), & !RAD
-       var_info_type('swdnbc'                          , 'real'      , 1), & !RAD
-       var_info_type('swdnt'                           , 'real'      , 1), & !RAD
-       var_info_type('swdntc'                          , 'real'      , 1), & !RAD
-       var_info_type('swupb'                           , 'real'      , 1), & !RAD
-       var_info_type('swupbc'                          , 'real'      , 1), & !RAD
-       var_info_type('swupt'                           , 'real'      , 1), & !RAD
-       var_info_type('swuptc'                          , 'real'      , 1), & !RAD
-       var_info_type('lwdnb'                           , 'real'      , 1), & !RAD
-       var_info_type('lwdnbc'                          , 'real'      , 1), & !RAD
-       var_info_type('lwdnt'                           , 'real'      , 1), & !RAD
-       var_info_type('lwdntc'                          , 'real'      , 1), & !RAD
-       var_info_type('lwupb'                           , 'real'      , 1), & !RAD
-       var_info_type('lwupbc'                          , 'real'      , 1), & !RAD
-       var_info_type('lwupt'                           , 'real'      , 1), & !RAD
-       var_info_type('lwuptc'                          , 'real'      , 1), & !RAD
-       !
-       var_info_type('refl10cm'                        , 'real'      , 2), & !MP
-       var_info_type('rainncv'                         , 'real'      , 1), & !MP
-       var_info_type('raincv'                          , 'real'      , 1), & !MP
-       var_info_type('snowncv'                         , 'real'      , 1), & !MP
-       var_info_type('graupelncv'                      , 'real'      , 1), & !MP
-       var_info_type('rainnc'                          , 'real'      , 1), & !MP
-       var_info_type('rainc'                           , 'real'      , 1), & !MP
-       var_info_type('frainnc'                         , 'real'      , 1), & !MP
-       var_info_type('sr'                              , 'real'      , 1), & !MP
-       var_info_type('snownc'                          , 'real'      , 1), & !MP
-       var_info_type('graupelnc'                       , 'real'      , 1), & !MP
-       var_info_type('re_cloud'                        , 'real'      , 2), & !MP
-       var_info_type('re_ice'                          , 'real'      , 2), & !MP
-       var_info_type('re_snow'                         , 'real'      , 2), & !MP
-       !
-       var_info_type('sfc_emibck'                      , 'real'      , 1), & !LSM
-       var_info_type('mavail'                          , 'real'      , 1), & !LSM
-       var_info_type('sfc_albedo'                      , 'real'      , 1), & !LSM/RAD
-       var_info_type('sfc_emiss'                       , 'real'      , 1), & !LSM/RAD
-       var_info_type('thc'                             , 'real'      , 1), & !LSM
-       var_info_type('xicem'                           , 'real'      , 1), & !LSM
-       var_info_type('z0'                              , 'real'      , 1), & !LSM
-       var_info_type('znt'                             , 'real'      , 1), & !LSM
-       !
-       var_info_type('ust'                             , 'real'      , 1), & !SFC
-       var_info_type('ustm'                            , 'real'      , 1), & !SFC
-       var_info_type('qsfc'                            , 'real'      , 1), & !SFC
-       var_info_type('hfx'                             , 'real'      , 1), & !SFC
-       var_info_type('qfx'                             , 'real'      , 1), & !SFC
-       var_info_type('fm'                              , 'real'      , 1), & !SFC
-       var_info_type('fh'     	      	      	       , 'real'      , 1), & !SFC
-       var_info_type('chs'                             , 'real'      , 1), & !SFC
-       var_info_type('cqs'                             , 'real'      , 1), & !SFC
-       var_info_type('chs2'                            , 'real'      , 1), & !SFC
-       var_info_type('cqs2'                            , 'real'      , 1), & !SFC
-       var_info_type('zol'                             , 'real'      , 1), & !SFC
-       var_info_type('mol'                             , 'real'      , 1), & !SFC
-       var_info_type('rmol'                            , 'real'      , 1), & !SFC
-       var_info_type('lh'                              , 'real'      , 1), & !SFC
-       var_info_type('t2m'                             , 'real'      , 1), & !SFC
-       var_info_type('q2'                              , 'real'      , 1), & !SFC
-       var_info_type('skintemp'                        , 'real'      , 1), & !SFC
-       var_info_type('sst'                             , 'real'      , 1), & !SFC
-       var_info_type('precipw'                         , 'real'      , 1), & !DIAG
-       !
-       var_info_type('hpbl'                            , 'real'      , 1), & !PBL
-       var_info_type('kpbl'                            , 'integer'   , 1), & !PBL
-       var_info_type('kzm'                             , 'real'      , 2), & !PBL
-       var_info_type('kzh'                             , 'real'      , 2), & !PBL
-       var_info_type('kzq'                             , 'real'      , 2), & !PBL
-       var_info_type('cldfrac_bl'                      , 'real'      , 2), & !PBL (MYNN)
-       var_info_type('qc_bl'                           , 'real'      , 2), & !PBL (MYNN)
-       var_info_type('qi_bl'                           , 'real'      , 2), & !PBL (MYNN)
-       var_info_type('el_pbl'                          , 'real'      , 2), & !PBL (MYNN)
-       var_info_type('sh3d'                            , 'real'      , 2), & !PBL (MYNN)
-       var_info_type('sm3d'                            , 'real'      , 2), & !PBL (MYNN)
-       var_info_type('qke'                             , 'real'      , 2), & !PBL (MYNN)
-       var_info_type('tsq'                             , 'real'      , 2), & !PBL (MYNN)
-       var_info_type('qsq'                             , 'real'      , 2), & !PBL (MYNN)
-       var_info_type('cov'                             , 'real'      , 2), & !PBL (MYNN)
-       !
-       var_info_type('dusfcg'                          , 'real'      , 1), & !GWD
-       var_info_type('dvsfcg'                          , 'real'      , 1), & !GWD
-       var_info_type('dusfc_ls'                        , 'real'      , 1), & !GWD
-       var_info_type('dvsfc_ls'                        , 'real'      , 1), & !GWD
-       var_info_type('dusfc_bl'                        , 'real'      , 1), & !GWD
-       var_info_type('dvsfc_bl'                        , 'real'      , 1), & !GWD
-       var_info_type('dusfc_ss'                        , 'real'      , 1), & !GWD
-       var_info_type('dvsfc_ss'                        , 'real'      , 1), & !GWD
-       var_info_type('dusfc_fd'                        , 'real'      , 1), & !GWD
-       var_info_type('dvsfc_fd'                        , 'real'      , 1), & !GWD
-       var_info_type('dtaux3d'                         , 'real'      , 2), & !GWD
-       var_info_type('dtauy3d'                         , 'real'      , 2), & !GWD
-       var_info_type('dtaux3d_ls'                      , 'real'      , 2), & !GWD
-       var_info_type('dtauy3d_ls'                      , 'real'      , 2), & !GWD
-       var_info_type('dtauy3d_bl'                      , 'real'      , 2), & !GWD
-       var_info_type('dtaux3d_bl'                      , 'real'      , 2), & !GWD
-       var_info_type('dtaux3d_ss'                      , 'real'      , 2), & !GWD
-       var_info_type('dtauy3d_ss'                      , 'real'      , 2), & !GWD
-       var_info_type('dtaux3d_fd'                      , 'real'      , 2), & !GWD
-       var_info_type('dtauy3d_fd'                      , 'real'      , 2)  & !GWD
-       ]
 
   !> #########################################################################################
   !> Data from MPAS LANDUSE.TBL (read in during init)
@@ -422,72 +32,8 @@ module ufs_mpas_io
   real(kind=RKIND) :: frzk_data, zbot_data, czil_data, smlow_data, smhigh_data
 
 contains
-
-  !> DJS: ToDo. Combine the PIO open routines below.
-  
   !> #########################################################################################
-  !> Procedure to open MPAS IC file.
-  !>
-  !> #########################################################################################
-  subroutine ufs_mpas_open_init(ierr)
-    use pio, only : pio_openfile, pio_nowrite
-    integer, intent(out) :: ierr
-    logical :: file_exists
-
-    ! Open MPAS Initial Condition file.
-    ierr = 0
-    INQUIRE(FILE=ic_filename, EXIST=file_exists)
-    if (file_exists) then
-       ierr = pio_openfile(pio_subsystem_ic, pioid_ic, pio_iotype, ic_filename, pio_nowrite)
-    else
-       ierr = -1
-    end if
-    
-  end subroutine ufs_mpas_open_init
-
-  !> #########################################################################################
-  !> Procedure to open MPAS Lateral Boundary Condition file.
-  !>
-  !> #########################################################################################
-  subroutine ufs_mpas_open_lbc(ierr)
-    use pio, only : pio_openfile, pio_nowrite, pio_seterrorhandling, PIO_BCAST_ERROR
-    integer, intent(out) :: ierr
-    logical :: file_exists
-
-    ! Open MPAS Initial Condition file.
-    ierr = 0
-    INQUIRE(FILE=lbc_filename, EXIST=file_exists)
-    if (file_exists) then
-       ierr = pio_openfile(pio_subsystem_lbc, pioid_lbc, pio_iotype, lbc_filename, pio_nowrite)
-       if (ierr == 0) call pio_seterrorhandling(pioid_lbc, PIO_BCAST_ERROR)
-    else
-       ierr = -1
-    end if
-
-  end subroutine ufs_mpas_open_lbc
-
-  !> #########################################################################################
-  !> Procedure to open MPAS GWD data file.
-  !>
-  !> #########################################################################################
-  subroutine ufs_mpas_open_oro(ierr)
-    use pio, only : pio_openfile, pio_nowrite
-    integer, intent(out) :: ierr
-    logical :: file_exists
-
-    ! Open MPAS orography GWD file.
-    ierr = 0
-    INQUIRE(FILE=oro_filename, EXIST=file_exists)
-    if (file_exists) then
-       ierr = pio_openfile(pio_subsystem_oro, pioid_oro, pio_iotype, oro_filename, pio_nowrite)
-    else
-       ierr = -1
-    end if
-
-  end subroutine ufs_mpas_open_oro
-
-  !> #########################################################################################
-  !>  Procedure to read in file containing surface properties, LANDUSE.TBL.
+  !>  Procedure to read in file containing surface properties, LANDUSE.TBL
   !>
   !> #########################################################################################
   subroutine ufs_mpas_landuse_read(mpicomm, me, master)
@@ -496,6 +42,7 @@ contains
     use mpas_pool_routines,  only : mpas_pool_get_subpool, mpas_pool_get_array
     use mpas_log,            only : mpas_log_write
     use mpas_derived_types,  only : MPAS_LOG_ERR, MPAS_LOG_WARN, MPAS_LOG_CRIT
+    use ufs_mpas_tools,      only : stringify
     type(MPI_Comm), intent(in) :: mpicomm
     integer,        intent(in) :: me, master
     integer :: io,ic,is
@@ -592,290 +139,15 @@ contains
   end subroutine ufs_mpas_landuse_read
 
   !> #########################################################################################
-  !> Procedure to populate MPAS diag_phys pool with CCPP data.
-  !>
-  !> The fields from diag_phys are allocated by MPAS, populated with CCPP Physics data, and
-  !> written to output. So essentially we copy physics arrays back into MPAS memory to use
-  !> MPAS's native output functionality.
-  !>
-  !> CAN BE REMOVED/NOT-CALLED WHEN ESMF WRITE GRID COMPONENT IMPLEMENTED.
-  !> #########################################################################################
-  subroutine ufs_mpas_phys_diag(statein, control, radiation, diagnostics, tbd, surface)
-    use GFS_typedefs,         only : GFS_statein_type
-    use GFS_typedefs,         only : GFS_control_type
-    use GFS_typedefs,         only : GFS_radtend_type
-    use GFS_typedefs,         only : GFS_diag_type
-    use GFS_typedefs,         only : GFS_tbd_type
-    use GFS_typedefs,         only : GFS_sfcprop_type
-    use mpas_derived_types,   only : mpas_pool_type
-    use mpas_pool_routines,   only : mpas_pool_get_subpool, mpas_pool_get_dimension
-    use mpas_pool_routines,   only : mpas_pool_get_array, mpas_pool_get_config
-
-    ! Arguments
-    type(GFS_statein_type), intent(in) :: statein
-    type(GFS_control_type), intent(in) :: control
-    type(GFS_radtend_type), intent(in) :: radiation
-    type(GFS_diag_type),    intent(in) :: diagnostics
-    type(GFS_tbd_type),     intent(in) :: tbd
-    type(GFS_sfcprop_type), intent(in) :: surface
-    ! Locals
-    type(mpas_pool_type), pointer :: diag_phys, sfc_input
-    real(RKIND), pointer :: t2m(:), q2(:), skintemp(:), sst(:), precipw(:)
-    real(RKIND), pointer :: swdnb(:),swdnbc(:),swupb(:),swupbc(:)
-    real(RKIND), pointer :: lwdnb(:),lwdnbc(:),lwupb(:),lwupbc(:)
-    real(RKIND), pointer :: swdnt(:),swdntc(:),swupt(:),swuptc(:)
-    real(RKIND), pointer :: lwdnt(:),lwdntc(:),lwupt(:),lwuptc(:)
-    real(RKIND), pointer :: re_cloud(:,:),re_ice(:,:),re_snow(:,:)
-    real(RKIND), pointer :: sr(:),hfx(:),qfx(:),ust(:),znt(:),qsfc(:), ustm(:)
-    real(RKIND), pointer :: fm(:),fh(:),chs(:),cqs(:),chs2(:),cqs2(:),lh(:)
-    real(RKIND), pointer :: mol(:), rmol(:),zol(:),hpbl(:),kzm(:,:),kzh(:,:),kzq(:,:)
-    real(RKIND), pointer :: sh3d(:,:),sm3d(:,:),cldfrac_bl(:,:),qc_bl(:,:),qi_bl(:,:),el_pbl(:,:),qke(:,:),tsq(:,:),qsq(:,:),cov(:,:)
-    real(RKIND), pointer :: refl10cm(:,:),mavail(:)
-    real(RKIND), pointer :: rainc(:),rainnc(:),frainnc(:),snownc(:),graupelnc(:)
-    real(RKIND), pointer :: raincv(:),rainncv(:),snowncv(:),graupelncv(:)
-    real(RKIND), pointer :: dusfcg(:),dvsfcg(:),dusfc_ls(:),dvsfc_ls(:)
-    real(RKIND), pointer :: dusfc_bl(:),dvsfc_bl(:),dusfc_ss(:),dvsfc_ss(:)
-    real(RKIND), pointer :: dusfc_fd(:),dvsfc_fd(:)
-    real(RKIND), pointer :: dtaux3d(:,:), dtauy3d(:,:)
-    real(RKIND), pointer :: dtaux3d_ls(:,:), dtauy3d_ls(:,:), dtaux3d_ss(:,:), dtauy3d_ss(:,:)
-    real(RKIND), pointer :: dtaux3d_fd(:,:), dtauy3d_fd(:,:), dtaux3d_bl(:,:), dtauy3d_bl(:,:)
-    integer,     pointer :: nThreads, cellSolveThreadStart(:), cellSolveThreadEnd(:), kpbl(:)
-    integer :: iCol, ithread
-    real(RKIND), parameter :: m2mm = 1000._RKIND, um2m = 1.e-6_RKIND
-    real(RKIND), parameter :: cp = 1004.5_RKIND, rd = 287.05_RKIND, rv = 461.5_RKIND, hvap = 2.5e6_RKIND
-    real(RKIND) :: rho_sfc
-    character(len=*), parameter :: subname = 'ufs_mpas_io::ufs_mpas_phys_diag'
-
-    ! Get openMP information
-    call mpas_pool_get_dimension(domain_ptr % blocklist % dimensions,  'nThreads',             nThreads)
-    call mpas_pool_get_dimension(domain_ptr % blocklist % dimensions,  'cellSolveThreadStart', cellSolveThreadStart)
-    call mpas_pool_get_dimension(domain_ptr % blocklist % dimensions,  'cellSolveThreadEnd',   cellSolveThreadEnd)
-
-    ! Access MPAS data pools.
-    call mpas_pool_get_subpool(domain_ptr % blocklist % structs, 'diag_physics',  diag_phys)
-    call mpas_pool_get_subpool(domain_ptr % blocklist % structs, 'sfc_input', sfc_input)
-
-    ! Grab fields from MPAS pools
-    call mpas_pool_get_array(diag_phys,'t2m'       , t2m       )
-    call mpas_pool_get_array(diag_phys,'q2'        , q2        )
-    call mpas_pool_get_array(diag_phys,'precipw'   , precipw   )
-    call mpas_pool_get_array(sfc_input,'skintemp'  , skintemp  )
-    call mpas_pool_get_array(sfc_input,'sst'       , sst       )
-    call mpas_pool_get_array(diag_phys,'swdnb'     , swdnb     )
-    call mpas_pool_get_array(diag_phys,'swdnbc'    , swdnbc    )
-    call mpas_pool_get_array(diag_phys,'swupb'     , swupb     )
-    call mpas_pool_get_array(diag_phys,'swupbc'    , swupbc    )
-    call mpas_pool_get_array(diag_phys,'lwdnb'     , lwdnb     )
-    call mpas_pool_get_array(diag_phys,'lwdnbc'    , lwdnbc    )
-    call mpas_pool_get_array(diag_phys,'lwupb'     , lwupb     )
-    call mpas_pool_get_array(diag_phys,'lwupbc'    , lwupbc    )
-    call mpas_pool_get_array(diag_phys,'swdnt'     , swdnt     )
-    call mpas_pool_get_array(diag_phys,'swdntc'    , swdntc    )
-    call mpas_pool_get_array(diag_phys,'swupt'     , swupt     )
-    call mpas_pool_get_array(diag_phys,'swuptc'    , swuptc    )
-    call mpas_pool_get_array(diag_phys,'lwdnt'     , lwdnt     )
-    call mpas_pool_get_array(diag_phys,'lwdntc'    , lwdntc    )
-    call mpas_pool_get_array(diag_phys,'lwupt'     , lwupt     )
-    call mpas_pool_get_array(diag_phys,'lwuptc'    , lwuptc    )
-    
-    call mpas_pool_get_array(diag_phys,'refl10cm'  , refl10cm  )
-    call mpas_pool_get_array(diag_phys,'rainc'     , rainc     )
-    call mpas_pool_get_array(diag_phys,'rainnc'    , rainnc    )
-    call mpas_pool_get_array(diag_phys,'frainnc'   , frainnc   )
-    call mpas_pool_get_array(diag_phys,'snownc'    , snownc    )
-    call mpas_pool_get_array(diag_phys,'graupelnc' , graupelnc )
-    call mpas_pool_get_array(diag_phys,'sr'        , sr        )
-    call mpas_pool_get_array(diag_phys,'raincv'    , raincv    )
-    call mpas_pool_get_array(diag_phys,'rainncv'   , rainncv   )
-    call mpas_pool_get_array(diag_phys,'snowncv'   , snowncv   )
-    call mpas_pool_get_array(diag_phys,'graupelncv', graupelncv)
-    call mpas_pool_get_array(diag_phys,'re_cloud'  , re_cloud  )
-    call mpas_pool_get_array(diag_phys,'re_ice'    , re_ice    )
-    call mpas_pool_get_array(diag_phys,'re_snow'   , re_snow   )
-    call mpas_pool_get_array(diag_phys,'hfx'       , hfx       )
-    call mpas_pool_get_array(diag_phys,'qfx'       , qfx       )
-    call mpas_pool_get_array(diag_phys,'ust'       , ust       )
-    call mpas_pool_get_array(diag_phys,'ustm'      , ustm      )
-    call mpas_pool_get_array(diag_phys,'znt'       , znt       )
-    call mpas_pool_get_array(diag_phys,'qsfc'      , qsfc      )
-    call mpas_pool_get_array(diag_phys,'mavail'    , mavail    )
-    call mpas_pool_get_array(diag_phys,'fm'        , fm        )
-    call mpas_pool_get_array(diag_phys,'fh'        , fh        )
-    if (control % do_mynnedmf) then
-       call mpas_pool_get_array(diag_phys,'sh3d'      , sh3d      )
-       call mpas_pool_get_array(diag_phys,'sm3d'      , sm3d      )
-       call mpas_pool_get_array(diag_phys,'cldfrac_bl', cldfrac_bl)
-       call mpas_pool_get_array(diag_phys,'qc_bl'     , qc_bl     )
-       call mpas_pool_get_array(diag_phys,'qi_bl'     , qi_bl     )
-       call mpas_pool_get_array(diag_phys,'el_pbl'    , el_pbl    )
-       call mpas_pool_get_array(diag_phys,'qke'       , qke       )
-       call mpas_pool_get_array(diag_phys,'tsq'       , tsq       )
-       call mpas_pool_get_array(diag_phys,'qsq'       , qsq       )
-       call mpas_pool_get_array(diag_phys,'cov'       , cov       )
-    endif
-    call mpas_pool_get_array(diag_phys,'chs'       , chs       )
-    call mpas_pool_get_array(diag_phys,'cqs'       , cqs       )
-    call mpas_pool_get_array(diag_phys,'chs2'      , chs2      )
-    call mpas_pool_get_array(diag_phys,'cqs2'      , cqs2      )
-    call mpas_pool_get_array(diag_phys,'zol'       , zol       )
-    call mpas_pool_get_array(diag_phys,'mol'       , mol       )
-    call mpas_pool_get_array(diag_phys,'rmol'      , rmol      )
-    call mpas_pool_get_array(diag_phys,'lh'        , lh        )
-    call mpas_pool_get_array(diag_phys,'hpbl'      , hpbl      )
-    call mpas_pool_get_array(diag_phys,'kpbl'      , kpbl      )
-    call mpas_pool_get_array(diag_phys,'kzm'       , kzm       )
-    call mpas_pool_get_array(diag_phys,'kzh'       , kzh       )
-    call mpas_pool_get_array(diag_phys,'kzq'       , kzq       )
-    ! UFS GWD diagnostics are conditionally allocated.
-    if (control % ldiag_ugwp .or. control % do_ugwp_v1) then
-       call mpas_pool_get_array(diag_phys,'dusfcg'    , dusfcg    )
-       call mpas_pool_get_array(diag_phys,'dvsfcg'    , dvsfcg    )
-       call mpas_pool_get_array(diag_phys,'dusfc_ls'  , dusfc_ls  )
-       call mpas_pool_get_array(diag_phys,'dvsfc_ls'  , dvsfc_ls  )
-       call mpas_pool_get_array(diag_phys,'dusfc_bl'  , dusfc_bl  )
-       call mpas_pool_get_array(diag_phys,'dvsfc_bl'  , dvsfc_bl  )
-       call mpas_pool_get_array(diag_phys,'dusfc_ss'  , dusfc_ss  )
-       call mpas_pool_get_array(diag_phys,'dvsfc_ss'  , dvsfc_ss  )
-       call mpas_pool_get_array(diag_phys,'dusfc_fd'  , dusfc_fd  )
-       call mpas_pool_get_array(diag_phys,'dvsfc_fd'  , dvsfc_fd  )
-       call mpas_pool_get_array(diag_phys,'dtaux3d'   , dtaux3d   )
-       call mpas_pool_get_array(diag_phys,'dtauy3d'   , dtauy3d   )
-       call mpas_pool_get_array(diag_phys,'dtaux3d_ls', dtaux3d_ls)
-       call mpas_pool_get_array(diag_phys,'dtauy3d_ls', dtauy3d_ls)
-       call mpas_pool_get_array(diag_phys,'dtaux3d_ss', dtaux3d_ss)
-       call mpas_pool_get_array(diag_phys,'dtauy3d_ss', dtauy3d_ss)
-       call mpas_pool_get_array(diag_phys,'dtaux3d_bl', dtaux3d_bl)
-       call mpas_pool_get_array(diag_phys,'dtauy3d_bl', dtauy3d_bl)
-       call mpas_pool_get_array(diag_phys,'dtaux3d_fd', dtaux3d_fd)
-       call mpas_pool_get_array(diag_phys,'dtauy3d_fd', dtauy3d_fd)
-    end if
-
-    do ithread = 1,nThreads
-       do iCol = cellSolveThreadStart(ithread),cellSolveThreadEnd(ithread)
-          ! --- Radiation fluxes at surface
-          swdnb(iCol)  = radiation%sfcfsw(iCol)%dnfxc
-          swdnbc(iCol) = radiation%sfcfsw(iCol)%dnfx0
-          swupb(iCol)  = radiation%sfcfsw(iCol)%upfxc
-          swupbc(iCol) = radiation%sfcfsw(iCol)%upfx0
-          lwdnb(iCol)  = radiation%sfcflw(iCol)%dnfxc
-          lwdnbc(iCol) = radiation%sfcflw(iCol)%dnfx0
-          lwupb(iCol)  = radiation%sfcflw(iCol)%upfxc
-          lwupbc(iCol) = radiation%sfcflw(iCol)%upfx0
-
-          ! --- TOA fluxes (RRTMG: no clear-sky SW-down at TOA separate from all-sky; no LW-down at TOA)
-          swdnt(iCol)  = diagnostics%topfsw(iCol)%dnfxc
-          swdntc(iCol) = diagnostics%topfsw(iCol)%dnfxc
-          swupt(iCol)  = diagnostics%topfsw(iCol)%upfxc
-          swuptc(iCol) = diagnostics%topfsw(iCol)%upfx0
-          lwdnt(iCol)  = 0._RKIND
-          lwdntc(iCol) = 0._RKIND
-          lwupt(iCol)  = diagnostics%topflw(iCol)%upfxc
-          lwuptc(iCol) = diagnostics%topflw(iCol)%upfx0
-
-          ! --- Other
-          refl10cm(:,iCol) = diagnostics%refl_10cm(iCol,:)
-          sr(iCol)         = diagnostics%sr(iCol)
-
-          ! --- Precipitation: UFS m (lwe) -> MPAS mm
-          !     (totsnw/totgrp are declared kg m-2 in GFS_typedefs.meta, but GFS_MP_generic_post
-          !      accumulates Diag%snow/graupel, which are m -> same factor)
-          raincv(iCol)     = m2mm * diagnostics%rainc(iCol)
-          rainncv(iCol)    = m2mm * max(0._RKIND, diagnostics%rain(iCol) - diagnostics%rainc(iCol))
-          snowncv(iCol)    = m2mm * diagnostics%snow(iCol)
-          graupelncv(iCol) = m2mm * diagnostics%graupel(iCol)
-          rainc(iCol)      = m2mm * diagnostics%cnvprcp(iCol)
-          rainnc(iCol)     = m2mm * max(0._RKIND, diagnostics%totprcp(iCol) - diagnostics%cnvprcp(iCol))
-          frainnc(iCol)    = m2mm * diagnostics%frzr(iCol)
-          snownc(iCol)     = m2mm * diagnostics%totsnw(iCol)
-          graupelnc(iCol)  = m2mm * diagnostics%totgrp(iCol)
-
-          ! --- Effective radii: UFS micron -> MPAS m
-          re_cloud(:,iCol) = um2m * tbd%phy_f3d(iCol,:,control%nleffr)
-          re_ice(:,iCol)   = um2m * tbd%phy_f3d(iCol,:,control%nieffr)
-          re_snow(:,iCol)  = um2m * tbd%phy_f3d(iCol,:,control%nseffr)
-
-          ! Gravity-wave physics diagnostics (conditionally allocated)
-          if (control % ldiag_ugwp .or. control % do_ugwp_v1) then
-             dusfcg(iCol)       = diagnostics%dusfcg(iCol)
-             dvsfcg(iCol)       = diagnostics%dvsfcg(iCol)
-             dusfc_ls(iCol)     = diagnostics%du_ogwcol(iCol)
-             dvsfc_ls(iCol)     = diagnostics%dv_ogwcol(iCol)
-             dusfc_bl(iCol)     = diagnostics%du_oblcol(iCol)
-             dvsfc_bl(iCol)     = diagnostics%dv_oblcol(iCol)
-             dusfc_ss(iCol)     = diagnostics%du_osscol(iCol)
-             dvsfc_ss(iCol)     = diagnostics%dv_osscol(iCol)
-             dusfc_fd(iCol)     = diagnostics%du_ofdcol(iCol)
-             dvsfc_fd(iCol)     = diagnostics%dv_ofdcol(iCol)
-             dtaux3d(:,iCol)    = diagnostics%dudt_gw(iCol,:)
-             dtauy3d(:,iCol)    = diagnostics%dvdt_gw(iCol,:)
-             dtaux3d_ls(:,iCol) = diagnostics%dudt_ogw(iCol,:)
-             dtauy3d_ls(:,iCol) = diagnostics%dvdt_ogw(iCol,:)
-             dtaux3d_ss(:,iCol) = diagnostics%dudt_oss(iCol,:)
-             dtauy3d_ss(:,iCol) = diagnostics%dvdt_oss(iCol,:)
-             dtaux3d_bl(:,iCol) = diagnostics%dudt_obl(iCol,:)
-             dtauy3d_bl(:,iCol) = diagnostics%dvdt_obl(iCol,:)
-             dtaux3d_fd(:,iCol) = diagnostics%dudt_ofd(iCol,:)
-             dtauy3d_fd(:,iCol) = diagnostics%dvdt_ofd(iCol,:)
-          end if
-          ! --- Surface layer: convert kinematic / rho-weighted UFS fields to MPAS units
-          rho_sfc = statein%prsl(iCol,1) / (rd * statein%tgrs(iCol,1) * &
-                    (1._RKIND + (rv/rd - 1._RKIND) * statein%qgrs(iCol,1,control%ntqv)))
-          hfx(iCol)      = rho_sfc * cp * surface%hflx(iCol)       ! K m s-1        -> W m-2
-          qfx(iCol)      = rho_sfc * surface%evap(iCol)            ! kg kg-1 m s-1  -> kg m-2 s-1
-          znt(iCol)      = 0.01_RKIND * surface%zorl(iCol)         ! cm             -> m
-          chs(iCol)      = surface%flhc(iCol) / (rho_sfc * cp)     ! W m-2 K-1      -> m s-1
-          cqs(iCol)      = surface%flqc(iCol) / rho_sfc            ! kg m-2 s-1     -> m s-1
-          rmol(iCol)     = surface%rmol(iCol)
-          ust(iCol)      = surface%uustar(iCol)
-          qsfc(iCol)     = surface%qss(iCol)
-          t2m(iCol)      = surface%t2m(iCol)
-          q2(iCol)       = surface%q2m(iCol)
-          skintemp(iCol) = surface%tsfc(iCol)
-          sst(iCol)      = surface%tsfco(iCol)
-          precipw(iCol)  = diagnostics%pwat(iCol)
-          ! LSM (RUC)
-          if (control % lsm == control % lsm_ruc) then
-             if (nint(surface%slmsk(iCol)) == 1) mavail(iCol) = surface%wetness(iCol)
-          end if
-          ! MONIN-OBUKHOV
-          fm(iCol)     = surface%ffmm(iCol)
-          fh(iCol)     = surface%ffhh(iCol)
-          ! MYNN (surface-layer model)
-          if (control % do_mynnsfclay) then
-             ustm(iCol)   = surface%ustm(iCol)
-             chs2(iCol)   = surface%chs2(iCol)
-             cqs2(iCol)   = surface%cqs2(iCol)
-             zol(iCol)    = surface%zol(iCol)
-             mol(iCol)    = surface%mol(iCol)
-             lh(iCol)     = 2.5e6_RKIND * qfx(iCol)
-          endif
-          ! MYNN (PBL)
-          if (control % do_mynnedmf) then
-             sh3d(:,iCol)       = tbd%sh3d(iCol,:)
-             sm3d(:,iCol)       = tbd%sm3d(iCol,:)
-             cldfrac_bl(:,iCol) = tbd%cldfra_bl(iCol,:)
-             qc_bl(:,iCol)      = tbd%qc_bl(iCol,:)
-             qi_bl(:,iCol)      = tbd%qi_bl(iCol,:)
-             el_pbl(:,iCol)     = tbd%el_pbl(iCol,:)
-             qke(:,iCol)        = tbd%qke(iCol,:)
-             tsq(:,iCol)        = tbd%tsq(iCol,:)
-             qsq(:,iCol)        = tbd%qsq(iCol,:)
-             cov(:,iCol)        = tbd%cov(iCol,:)
-          endif
-          hpbl(iCol) = tbd%hpbl(iCol)
-          kpbl(iCol) = tbd%kpbl(iCol)
-          !kzm(:,iCol)  =
-          !kzh(:,iCol)  =
-          !kzq(:,iCol)  =
-       end do
-    end do
-  end subroutine ufs_mpas_phys_diag
-
-  !> #########################################################################################
   !> Procedure to read in stream_list (a.k.a File with fields to include in output stream)
   !> 
   !> #########################################################################################
   subroutine ufs_mpas_read_stream_lists(me, master, mpicomm)
+    use module_mpas_config,  only : stream_list_history, stream_list_history_funit
+    use module_mpas_config,  only : stream_list_diag,    stream_list_diag_funit
+    use module_mpas_config,  only : stream_list_restart, stream_list_restart_funit
+    use module_mpas_config,  only : stream_list_mpasout, stream_list_mpasout_funit
+
     ! Arguments
     integer,        intent(in) :: me, master
     type(MPI_Comm), intent(in) :: mpicomm
@@ -885,6 +157,7 @@ contains
     call read_stream_list(me, master, mpicomm, stream_list_history,  stream_list_history_funit, 'history')
     call read_stream_list(me, master, mpicomm, stream_list_diag,     stream_list_diag_funit,    'diag_phys')
     call read_stream_list(me, master, mpicomm, stream_list_restart,  stream_list_restart_funit, 'restart')
+    call read_stream_list(me, master, mpicomm, stream_list_mpasout,  stream_list_mpasout_funit, 'mpasout')
 
   end subroutine ufs_mpas_read_stream_lists
 
@@ -897,13 +170,20 @@ contains
   !>
   !> #########################################################################################
   subroutine read_stream_list(me, master, mpicomm, stream_list_file, funit, stream_name)
+    use mpas_log,            only : mpas_log_write
+    use mpas_derived_types,  only : MPAS_LOG_ERR, MPAS_LOG_WARN, MPAS_LOG_CRIT
+    use module_mpas_config,  only : stream_list_history_indices
+    use module_mpas_config,  only : stream_list_diag_indices
+    use module_mpas_config,  only : stream_list_restart_indices
+    use module_mpas_config,  only : stream_list_mpasout_indices
+
     integer, intent(in) :: me, master
     type(MPI_Comm), intent(in) :: mpicomm
     character(len=*), intent(in) :: stream_list_file
     integer, intent(inout) :: funit
     character(len=*), intent(in) :: stream_name
     integer :: nvars, ivar, io, i, nvar_av, count, mpierr
-    integer :: nvars_hist, nvars_rstr,nvars_diag
+    integer :: nvars_hist, nvars_rstr,nvars_diag,nvars_mpasout
     logical :: file_exists, found
     character(len=128) :: line_buffer
     character(len=128), allocatable :: var_list(:)
@@ -933,6 +213,9 @@ contains
     case ('diag_phys')
        allocate(var_info_list, source=diag_phys_var_info_list)
        nvars_diag = size(diag_phys_var_info_list)
+    case ('mpasout')
+       allocate(var_info_list, source=mpasout_var_info_list)
+       nvars_diag = size(mpasout_var_info_list)
     end select
 
     ! On master process...
@@ -963,8 +246,8 @@ contains
        ! for existence in <var_info_list>.
        nvar_av = 0
        do iVar = 1,nvars
+          found = .false.
           do i = 1, size(var_info_list)
-             found = .false.
              if (trim(var_list(ivar)) == trim(var_info_list(i)%name)) then
                 found = .true.
                 nvar_av = nvar_av + 1
@@ -1010,6 +293,9 @@ contains
     case ('diag_phys')
        nvars_diag = nvars
        call mpi_bcast(nvars_diag, 1, MPI_INTEGER, master, mpicomm, mpierr)
+    case ('mpasout')
+       nvars_mpasout = nvars
+       call mpi_bcast(nvars_mpasout, 1, MPI_INTEGER, master, mpicomm, mpierr)
     end select
     
     ! Allocate
@@ -1020,6 +306,8 @@ contains
        allocate(stream_list_history_indices(nvars_hist))
     case ('diag_phys')
        allocate(stream_list_diag_indices(nvars_diag))
+    case ('mpasout')
+       allocate(stream_list_mpasout_indices(nvars_mpasout))
     end select
     
     ! Set
@@ -1031,7 +319,10 @@ contains
           stream_list_history_indices = indices
        case ('diag_phys')
           stream_list_diag_indices = indices
+       case ('mpasout')
+          stream_list_mpasout_indices = indices
        end select
+       
     end if
     
     ! Broadcast data
@@ -1042,6 +333,8 @@ contains
        call mpi_bcast(stream_list_history_indices, nvars_hist, MPI_INTEGER, master, mpicomm, mpierr)
     case ('diag_phys')
        call mpi_bcast(stream_list_diag_indices,    nvars_diag, MPI_INTEGER, master, mpicomm, mpierr)
+    case ('mpasout')
+       call mpi_bcast(stream_list_mpasout_indices, nvars_mpasout, MPI_INTEGER, master, mpicomm, mpierr)
     end select
 
   end subroutine read_stream_list
@@ -1052,9 +345,14 @@ contains
   !> #########################################################################################
   subroutine ufs_mpas_write(stream_name, timestamp, debug)
     ! PIO
-    use pio, only : pio_openfile, pio_createfile, PIO_WRITE, PIO_CLOBBER
+    use pio, only : pio_openfile, pio_createfile, pio_closefile, PIO_WRITE, PIO_CLOBBER
+    use pio, only : PIO_IOTYPE_NETCDF, PIO_IOTYPE_PNETCDF
+    use module_mpas_config, only : pio_ioformat, pio_iotype, TIMELEVEL_NOW
+    use module_mpas_config, only : pioid_output, pio_subsystem_output
     ! MPAS
-    use mpas_timekeeping, only : MPAS_NOW, MPAS_STREAM_EARLIEST_STRICTLY_AFTER
+    use mpas_timekeeping,   only : MPAS_NOW, MPAS_STREAM_EARLIEST_STRICTLY_AFTER
+    use mpas_log,           only : mpas_log_write
+    use mpas_derived_types, only : MPAS_LOG_ERR, MPAS_LOG_WARN, MPAS_LOG_CRIT
     ! Arguments
     character(len=*), intent(in) :: stream_name
     character(len=*), intent(in) :: timestamp
@@ -1063,7 +361,6 @@ contains
     character(len=*), parameter :: subname = 'ufs_mpas_io::ufs_mpas_write'
     character(len=:), allocatable :: filename
     integer :: ierr
-    !type(var_info_type), allocatable :: history_var_info_list(:)
     integer :: timelevel, whence
 
     if (trim(stream_name) == "output") then
@@ -1075,7 +372,9 @@ contains
     else if (trim(stream_name) == "input") then
        filename = 'input.'//trim(timestamp)//'.nc'
     else if (trim(stream_name) == "diag_phys") then
-       filename = 'diag_phys.'//trim(timestamp)//'.nc'
+       filename = 'diag.'//trim(timestamp)//'.nc'
+    else if (trim(stream_name) == "mpasout") then
+       filename = 'mpasout.'//trim(timestamp)//'.nc'
     else
        stop "Invalid stream_name to ufs_mpas_write: stream_name =" &
             //trim(stream_name)
@@ -1083,12 +382,18 @@ contains
 
     if (debug) call mpas_log_write(subname // " entering ufs_mpas_write")
     if (debug) call mpas_log_write(subname // " creating "//trim(stream_name)//" stream file: "//trim(filename))
-    ierr = pio_createfile(pio_subsystem_output, pioid_output, pio_iotype, trim(filename))
+    ! Create the file in the netCDF format set by pio_netcdf_format in ufs.configure
+    if (pio_iotype == PIO_IOTYPE_NETCDF .or. pio_iotype == PIO_IOTYPE_PNETCDF) then
+       ierr = pio_createfile(pio_subsystem_output, pioid_output, pio_iotype, trim(filename), &
+                             ior(PIO_CLOBBER, pio_ioformat))
+    else
+       ierr = pio_createfile(pio_subsystem_output, pioid_output, pio_iotype, trim(filename))
+    end if
+
     if ( ierr /= 0 ) then
        call mpas_log_write(subname // " pio_createfile failed", messageType=MPAS_LOG_CRIT)
     endif
 
-    !history_var_info_list = parse_stream_name_fragment('output')
     timelevel = TIMELEVEL_NOW
     whence = MPAS_NOW
 
@@ -1099,204 +404,136 @@ contains
        call mpas_log_write(subname // " dyn_mpas_read_write_stream failed ", &
                            messageType=MPAS_LOG_CRIT)
     endif
-    
+
+    ! dyn_mpas_read_write_stream has synced the file but does not close it, since the file
+    ! descriptor is external to MPAS (MPAS_io_close skips PIO_closefile for external_file_desc).
+    ! Close it here on all tasks (collective), then flag it as complete for downstream tasks.
+    call pio_closefile(pioid_output)
+
+    call ufs_mpas_write_done_marker(filename)
+
     if (debug) call mpas_log_write(subname // "exiting ufs_mpas_write")
   end subroutine ufs_mpas_write
 
-  !> ########################################################################################
+  !> #########################################################################################
+  !> Procedure to create "<filename>.done" after a stream file has been written and closed,
+  !> so downstream tasks know the file is complete (same as output_done_marker in standalone
+  !> MPAS). Only the I/O root rank writes the marker; it holds a YYYY-MM-DD HH:MM:SS timestamp.
+  !> #########################################################################################
+  subroutine ufs_mpas_write_done_marker(filename)
+    use mpas_dmpar,         only : IO_NODE
+    use mpas_log,           only : mpas_log_write
+    use mpas_derived_types, only : MPAS_LOG_WARN
+    ! Arguments
+    character(len=*), intent(in) :: filename
+    ! Locals
+    character(len=8)  :: date_str
+    character(len=10) :: time_str
+    integer :: funit, ios
+
+    if (domain_ptr % dminfo % my_proc_id /= IO_NODE) return
+
+    call date_and_time(date=date_str, time=time_str)
+    open(newunit=funit, file=trim(filename)//'.done', status='replace', action='write', iostat=ios)
+    if (ios /= 0) then
+       call mpas_log_write('ufs_mpas_write_done_marker: cannot create '//trim(filename)//'.done', &
+                           messageType=MPAS_LOG_WARN)
+       return
+    end if
+    write(funit, '(A)') date_str(1:4)//'-'//date_str(5:6)//'-'//date_str(7:8)//' '// &
+                        time_str(1:2)//':'//time_str(3:4)//':'//time_str(5:6)
+    close(funit)
+  end subroutine ufs_mpas_write_done_marker
+
+
+  !> #########################################################################################
+  !> Procedure to read the mpasout (da_state) stream for a warm start, into the MPAS pools.
+  !> The warm-start file is ic_filename. The mesh and the static fields come from the
+  !> invariant stream (invariant_filename), read before this.
+  !> The fields read are those in mpasout_var_info_list, or the stream_list_mpasout subset.
+  !> #########################################################################################
+  subroutine ufs_mpas_read_warm_start(debug)
+    use mpas_derived_types,  only : mpas_pool_type, MPAS_STREAM_MGR_NOERR
+    use mpas_pool_routines,  only : mpas_pool_get_subpool, mpas_pool_get_array
+    use mpas_timekeeping,    only : mpas_get_clock_time, mpas_get_time, mpas_START_TIME, mpas_NOW
+    use module_mpas_config,  only : ic_filename, pioid_ic
+    use mpas_log,            only : mpas_log_write
+    use mpas_derived_types,  only : MPAS_Time_Type, MPAS_LOG_ERR, MPAS_LOG_WARN, MPAS_LOG_CRIT
+
+    ! Arguments
+    logical, intent(in) :: debug
+    ! Locals
+    type(mpas_pool_type), pointer :: state
+    type(MPAS_Time_Type) :: startTime
+    character(len=StrKIND) :: startTimeStamp
+    character(len=StrKIND), pointer :: xtime
+    integer :: ierr
+    character(len=*), parameter :: subname = 'ufs_mpas_io::ufs_mpas_read_warm_start'
+
+    call mpas_log_write('Reading the mpasout stream from MPAS warm-start file: '//trim(ic_filename))
+    call dyn_mpas_read_write_stream(clock, 'r', 'mpasout', pio_file_desc=pioid_ic, ierr=ierr, &
+                                    timeLevel=1, whence=mpas_NOW, nRecord=1, debug=debug)
+    if (ierr /= MPAS_STREAM_MGR_NOERR) then
+       call mpas_log_write(subname // " Could not read from ''mpasout'' stream ", messageType=MPAS_LOG_CRIT)
+    end if
+
+    ! The file must be valid at the start of this forecast.
+    startTime = mpas_get_clock_time(clock, mpas_START_TIME, ierr)
+    call mpas_get_time(startTime, dateTimeString=startTimeStamp, ierr=ierr)
+    call mpas_pool_get_subpool(domain_ptr % blocklist % structs, 'state', state)
+    call mpas_pool_get_array(state, 'xtime', xtime, timelevel=1)
+    if (trim(xtime) /= trim(startTimeStamp)) then
+       call mpas_log_write(subname // ' Warm-start file valid at '//trim(xtime)// &
+                           ', but the forecast starts at '//trim(startTimeStamp), messageType=MPAS_LOG_CRIT)
+    end if
+
+  end subroutine ufs_mpas_read_warm_start
+
+  !> #########################################################################################
+  !> Procedure to read the restart stream (restart_filename) over the initial-condition
+  !> fields, for a restart run. The file must be valid at the start of the MPAS clock (the
+  !> restart time). The time levels are not initialized afterwards, and atm_mpas_init_block
+  !> treats the state as a restart (config_do_restart).
   !>
-  !> \brief  Computes local unit north, east, and edge-normal vectors
-  !> \author Michael Duda
-  !> \date   15 January 2020
-  !> \details
-  !>  This routine computes the local unit north and east vectors at all cell
-  !>  centers, storing the resulting fields in the mesh pool as 'north' and
-  !>  'east'. It also computes the edge-normal unit vectors by calling
-  !>  the mpas_initialize_vectors routine. Before this routine is called,
-  !>  the mesh pool must contain 'latCell' and 'lonCell' fields that are valid
-  !>  for all cells (not just solve cells), plus any fields that are required
-  !>  by the mpas_initialize_vectors routine.
-  !>
-  !> \update: Dustin Swales April 2025 - Modified for use in UWM
-  !>
-  !> ########################################################################################
- subroutine ufs_mpas_compute_unit_vectors()
-   use mpas_pool_routines,     only : mpas_pool_get_subpool, mpas_pool_get_dimension, mpas_pool_get_array
-   use mpas_derived_types,     only : mpas_pool_type
-   use mpas_kind_types,        only : RKIND
-   use mpas_vector_operations, only : mpas_initialize_vectors
-   use module_mpas_config,     only : latCell, lonCell
-   
-   type (mpas_pool_type), pointer :: meshPool
-   real(kind=RKIND), dimension(:,:), pointer :: east, north
-   integer, pointer :: nCells
-   integer :: iCell
+  !> #########################################################################################
+  subroutine ufs_mpas_read_restart(debug)
+    use pio,                 only : pio_closefile
+    use mpas_derived_types,  only : mpas_pool_type, MPAS_STREAM_MGR_NOERR
+    use mpas_pool_routines,  only : mpas_pool_get_subpool, mpas_pool_get_array
+    use mpas_timekeeping,    only : mpas_get_clock_time, mpas_get_time, mpas_START_TIME, mpas_NOW
+    use module_mpas_config,  only : restart_filename, pioid_restart
+    use mpas_log,            only : mpas_log_write
+    use mpas_derived_types,  only : MPAS_Time_Type, MPAS_LOG_CRIT
 
-   call mpas_pool_get_subpool(domain_ptr % blocklist % structs, 'mesh', meshPool)
-   call mpas_pool_get_dimension(meshPool, 'nCells', nCells)
-   call mpas_pool_get_array(meshPool, 'latCell', latCell)
-   call mpas_pool_get_array(meshPool, 'lonCell', lonCell)
-   call mpas_pool_get_array(meshPool, 'east', east)
-   call mpas_pool_get_array(meshPool, 'north', north)
+    ! Arguments
+    logical, intent(in) :: debug
+    ! Locals
+    type(mpas_pool_type), pointer :: state
+    type(MPAS_Time_Type) :: startTime
+    character(len=StrKIND) :: startTimeStamp
+    character(len=StrKIND), pointer :: xtime
+    integer :: ierr
+    character(len=*), parameter :: subname = 'ufs_mpas_io::ufs_mpas_read_restart'
 
-   do iCell = 1, nCells
-      east(1,iCell) = -sin(lonCell(iCell))
-      east(2,iCell) =  cos(lonCell(iCell))
-      east(3,iCell) =  0.0_RKIND
+    call mpas_log_write('Reading in MPAS restart file: '//trim(restart_filename))
+    call dyn_mpas_read_write_stream(clock, 'r', 'restart', pio_file_desc=pioid_restart, ierr=ierr, &
+                                    timeLevel=1, whence=mpas_NOW, nRecord=1, debug=debug)
+    if (ierr /= MPAS_STREAM_MGR_NOERR) then
+       call mpas_log_write(subname // " Could not read from ''restart'' stream ", messageType=MPAS_LOG_CRIT)
+    end if
+    call pio_closefile(pioid_restart)
 
-      ! Normalize
-      east(1:3,iCell) = east(1:3,iCell) / sqrt(sum(east(1:3,iCell) * east(1:3,iCell)))
+    ! The file must be valid at the restart time (start of the MPAS clock).
+    startTime = mpas_get_clock_time(clock, mpas_START_TIME, ierr)
+    call mpas_get_time(startTime, dateTimeString=startTimeStamp, ierr=ierr)
+    call mpas_pool_get_subpool(domain_ptr % blocklist % structs, 'state', state)
+    call mpas_pool_get_array(state, 'xtime', xtime, timelevel=1)
+    if (trim(xtime) /= trim(startTimeStamp)) then
+       call mpas_log_write(subname // ' Restart file valid at '//trim(xtime)// &
+                           ', but the forecast restarts at '//trim(startTimeStamp), messageType=MPAS_LOG_CRIT)
+    end if
 
-      north(1,iCell) = -cos(lonCell(iCell))*sin(latCell(iCell))
-      north(2,iCell) = -sin(lonCell(iCell))*sin(latCell(iCell))
-      north(3,iCell) =  cos(latCell(iCell))
-
-      ! Normalize
-      north(1:3,iCell) = north(1:3,iCell) / sqrt(sum(north(1:3,iCell) * north(1:3,iCell)))
-
-   end do
-
-   call mpas_initialize_vectors(meshPool)
-
- end subroutine ufs_mpas_compute_unit_vectors
- 
- !> ########################################################################################
- !>
- !> \brief  Returns global mesh dimensions
- !> \author Michael Duda
- !> \date   22 August 2019
- !> \details
- !>  This routine returns on all tasks the number of global cells, edges,
- !>  vertices, maxEdges, vertical layers, and the maximum number of cells owned by any task.
- !>
- !> \update: Dustin Swales April 2025 - Modified for use in UWM
- !>
- !> ########################################################################################
- subroutine ufs_mpas_get_global_dims(nCellsGlobal, nEdgesGlobal, nVerticesGlobal, maxEdges,&
-      nVertLevels, maxNCells)
-   use mpas_pool_routines, only : mpas_pool_get_subpool, mpas_pool_get_dimension
-   use mpas_derived_types, only : mpas_pool_type
-   use mpas_dmpar,         only : mpas_dmpar_sum_int, mpas_dmpar_max_int
-   use module_mpas_config, only : nCellsSolve, nEdgesSolve, nVerticesSolve
-
-   integer, intent(out) :: nCellsGlobal
-   integer, intent(out) :: nEdgesGlobal
-   integer, intent(out) :: nVerticesGlobal
-   integer, intent(out) :: maxEdges
-   integer, intent(out) :: nVertLevels
-   integer, intent(out) :: maxNCells
-
-   integer, pointer :: maxEdgesLocal
-   integer, pointer :: nVertLevelsLocal
-
-   type (mpas_pool_type), pointer :: meshPool
-
-   call mpas_pool_get_subpool(domain_ptr % blocklist % structs, 'mesh', meshPool)
-   call mpas_pool_get_dimension(meshPool, 'nCellsSolve', nCellsSolve)
-   call mpas_pool_get_dimension(meshPool, 'nEdgesSolve', nEdgesSolve)
-   call mpas_pool_get_dimension(meshPool, 'nVerticesSolve', nVerticesSolve)
-   call mpas_pool_get_dimension(meshPool, 'maxEdges', maxEdgesLocal)
-   call mpas_pool_get_dimension(meshPool, 'nVertLevels', nVertLevelsLocal)
-
-   call mpas_dmpar_sum_int(domain_ptr % dminfo, nCellsSolve, nCellsGlobal)
-   call mpas_dmpar_sum_int(domain_ptr % dminfo, nEdgesSolve, nEdgesGlobal)
-   call mpas_dmpar_sum_int(domain_ptr % dminfo, nVerticesSolve, nVerticesGlobal)
-
-   maxEdges = maxEdgesLocal
-   nVertLevels = nVertLevelsLocal
-
-   call mpas_dmpar_max_int(domain_ptr % dminfo, nCellsSolve, maxNCells)
-
- end subroutine ufs_mpas_get_global_dims
-
- !> ########################################################################################
- !>
- !> \brief  Returns global coordinate arrays
- !> \author Michael Duda
- !> \date   22 August 2019
- !> \details
- !>  This routine returns on all tasks arrays of latitude, longitude, and cell
- !>  area for all (global) cells.
- !>
- !>  It is assumed that latCellGlobal, lonCellGlobal, and areaCellGlobal have
- !>  been allocated by the caller with a size equal to the global number of
- !>  cells in the mesh.
- !>
- !> \update: Dustin Swales April 2025 - Modified for use in UWM
- !>
- !> ########################################################################################
- subroutine ufs_mpas_get_global_coords(latCellGlobal, lonCellGlobal, areaCellGlobal)
-   use mpas_pool_routines, only : mpas_pool_get_subpool, mpas_pool_get_dimension, mpas_pool_get_array
-   use mpas_derived_types, only : mpas_pool_type
-   use mpas_kind_types,    only : RKIND
-   use mpas_dmpar,         only : mpas_dmpar_sum_int, mpas_dmpar_max_real_array
-   use module_mpas_config, only : nCellsSolve, latCell, lonCell
-   real (kind=RKIND), dimension(:), intent(out) :: latCellGlobal
-   real (kind=RKIND), dimension(:), intent(out) :: lonCellGlobal
-   real (kind=RKIND), dimension(:), intent(out) :: areaCellGlobal
-
-   integer :: iCell
-
-   integer, dimension(:), pointer :: indexToCellID
-
-   type (mpas_pool_type), pointer :: meshPool
-   integer :: nCellsGlobal,ierr
-
-   real (kind=RKIND), dimension(:), pointer :: areaCell
-   real (kind=RKIND), dimension(:), pointer :: temp
-
-   character(len=*), parameter :: subname = 'ufs_mpas_io::ufs_mpas_get_global_coords'
-
-
-   call mpas_pool_get_subpool(domain_ptr % blocklist % structs, 'mesh', meshPool)
-   call mpas_pool_get_dimension(meshPool, 'nCellsSolve', nCellsSolve)
-   call mpas_pool_get_array(meshPool, 'indexToCellID', indexToCellID)
-   call mpas_pool_get_array(meshPool, 'latCell', latCell)
-   call mpas_pool_get_array(meshPool, 'lonCell', lonCell)
-   call mpas_pool_get_array(meshPool, 'areaCell', areaCell)
-
-   call mpas_dmpar_sum_int(domain_ptr % dminfo, nCellsSolve, nCellsGlobal)
-
-   ! check: size(latCellGlobal) ?= nCellsGlobal
-   allocate(temp(nCellsGlobal), stat=ierr)
-   if ( ierr /= 0 ) then
-      call mpas_log_write(subname // " failed to allocate temp array", messageType=MPAS_LOG_CRIT)
-   endif
-
-   !
-   ! latCellGlobal
-   !
-   temp(:) = -huge(temp(0))
-   do iCell=1,nCellsSolve
-      temp(indexToCellID(iCell)) = latCell(iCell)
-   end do
-
-   call mpas_dmpar_max_real_array(domain_ptr % dminfo, nCellsGlobal, temp, latCellGlobal)
-
-   !
-   ! lonCellGlobal
-   !
-   temp(:) = -huge(temp(0))
-   do iCell=1,nCellsSolve
-      temp(indexToCellID(iCell)) = lonCell(iCell)
-   end do
-
-   call mpas_dmpar_max_real_array(domain_ptr % dminfo, nCellsGlobal, temp, lonCellGlobal)
-
-   !
-   ! areaCellGlobal
-   !
-   temp(:) = -huge(temp(0))
-   do iCell=1,nCellsSolve
-      temp(indexToCellID(iCell)) = areaCell(iCell)
-   end do
-
-   call mpas_dmpar_max_real_array(domain_ptr % dminfo, nCellsGlobal, temp, areaCellGlobal)
-
-   deallocate(temp)
-
- end subroutine ufs_mpas_get_global_coords
-
+  end subroutine ufs_mpas_read_restart
  !> ########################################################################################
  !>
  !> subroutine dyn_mpas_exchange_halo
@@ -1320,6 +557,8 @@ contains
                                   mpas_pool_real
    use mpas_dmpar,         only : mpas_dmpar_exch_halo_field
    use mpas_pool_routines, only : mpas_pool_get_field, mpas_pool_get_field_info
+   use mpas_log,           only : mpas_log_write
+   use mpas_derived_types, only : MPAS_LOG_ERR, MPAS_LOG_WARN, MPAS_LOG_CRIT
    ! Arguments
    character(*), intent(in)           :: field_name
    logical,      intent(in)           :: debug
@@ -1473,7 +712,7 @@ contains
 
    if (debug) call mpas_log_write(subname // ' completed')
  end subroutine dyn_mpas_exchange_halo
- 
+
  !> ########################################################################################
  !> subroutine dyn_mpas_read_write_stream
  !>
@@ -1496,11 +735,14 @@ contains
    use pio,                 only : file_desc_t
    ! Module(s) from MPAS.
    use mpas_derived_types,  only : mpas_pool_type, mpas_stream_noerr, mpas_stream_type
+   use mpas_derived_types,  only : mpas_clock_type
    use mpas_io_streams,     only : mpas_closestream, mpas_writestream
    use mpas_pool_routines,  only : mpas_pool_destroy_pool
    use mpas_stream_manager, only : postread_reindex, prewrite_reindex, postwrite_reindex
    use mpas_io_streams,     only : MPAS_STREAM_EXACT_TIME
    use mpas_timekeeping,    only : mpas_get_clock_time, MPAS_NOW
+   use mpas_log,            only : mpas_log_write
+   use mpas_derived_types,  only : MPAS_Time_Type, MPAS_LOG_ERR, MPAS_LOG_WARN, MPAS_LOG_CRIT
    ! Arguments
    type (mpas_clock_type), intent(in) :: clock
    character(*), intent(in) :: stream_mode
@@ -1608,6 +850,7 @@ contains
  subroutine read_stream(stream, actualWhen, nRecord, ierr)
    use mpas_io_streams,     only : MPAS_readStream, MPAS_streamTime
    use mpas_derived_types,  only : mpas_pool_type, mpas_stream_noerr, mpas_stream_type
+   use mpas_log,            only : mpas_log_write
 
    type(mpas_stream_type), pointer, intent(inout) :: stream
    integer, intent(in) :: nRecord
@@ -1653,6 +896,9 @@ contains
                                   mpas_stream_type
    use mpas_io_streams,    only : mpas_createstream, mpas_streamaddfield
    use mpas_pool_routines, only : mpas_pool_add_config, mpas_pool_create_pool, mpas_pool_get_field
+   use mpas_log,           only : mpas_log_write
+   use mpas_derived_types, only : MPAS_Time_Type, MPAS_LOG_ERR, MPAS_LOG_WARN, MPAS_LOG_CRIT
+   use ufs_mpas_tools,     only : stringify
 
    type(mpas_pool_type), pointer, intent(out) :: mpas_pool
    type(mpas_stream_type), pointer, intent(out) :: mpas_stream
@@ -1765,7 +1011,8 @@ contains
          ! This can happen if users attempt to initialize/restart the model with data generated by
          ! older versions of MPAS. Print a debug message to let users decide if this is acceptable.
          if (.not. any(var_is_present)) then
-            if (debug) call mpas_log_write('Skipping variable "' // trim(adjustl(var_info_list(i) % name)) // '" due to not present')
+            call mpas_log_write('Variable ' // trim(adjustl(var_info_list(i) % name)) // &
+                                ' not in input file.', messageType=MPAS_LOG_WARN)
             cycle
          end if
 
@@ -1997,10 +1244,48 @@ contains
       call add_stream_attribute('sphere_radius', domain_ptr % sphere_radius)
       call add_stream_attribute('x_period',  domain_ptr % x_period)
       call add_stream_attribute('y_period',  domain_ptr % y_period)
+
+      ! Run-time configuration (config_start_time, config_dt, config_lsm_scheme, ...), as
+      ! standalone MPAS writes it to every output file (add_stream_attributes in
+      ! mpas_subdriver.F). MPASSIT reads config_start_time from the history file.
+      call add_config_attributes()
    end if
 
    if (debug) call mpas_log_write(subname // ' completed')
  contains
+   !> Add every configuration option in domain_ptr % configs as a global attribute, as
+   !> add_stream_attributes in MPAS-Model/src/driver/mpas_subdriver.F does.
+   subroutine add_config_attributes()
+     use mpas_derived_types, only : mpas_pool_iterator_type, MPAS_POOL_CONFIG, MPAS_POOL_REAL, &
+                                    MPAS_POOL_INTEGER, MPAS_POOL_CHARACTER, MPAS_POOL_LOGICAL
+     use mpas_pool_routines, only : mpas_pool_begin_iteration, mpas_pool_get_next_member,     &
+                                    mpas_pool_get_config
+     type(mpas_pool_iterator_type) :: itr
+     real(rkind),        pointer :: real_att
+     integer,            pointer :: int_att
+     character(strkind), pointer :: char_att
+     logical,            pointer :: log_att
+
+     call mpas_pool_begin_iteration(domain_ptr % configs)
+     do while (mpas_pool_get_next_member(domain_ptr % configs, itr))
+        if (itr % memberType /= MPAS_POOL_CONFIG) cycle
+        select case (itr % dataType)
+        case (MPAS_POOL_REAL)
+           call mpas_pool_get_config(domain_ptr % configs, itr % memberName, real_att)
+           call add_stream_attribute(itr % memberName, real_att)
+        case (MPAS_POOL_INTEGER)
+           call mpas_pool_get_config(domain_ptr % configs, itr % memberName, int_att)
+           call add_stream_attribute(itr % memberName, int_att)
+        case (MPAS_POOL_CHARACTER)
+           call mpas_pool_get_config(domain_ptr % configs, itr % memberName, char_att)
+           if (len_trim(char_att) > 0) call add_stream_attribute(itr % memberName, char_att)
+        case (MPAS_POOL_LOGICAL)
+           call mpas_pool_get_config(domain_ptr % configs, itr % memberName, log_att)
+           call add_stream_attribute(itr % memberName, log_att)
+        end select
+     end do
+   end subroutine add_config_attributes
+
    !> Helper subroutine for adding a 0-d stream attribute by calling `mpas_writestreamatt` with error checking.
    !> (KCW, 2024-03-14)
    subroutine add_stream_attribute_0d(attribute_name, attribute_value)
@@ -2083,9 +1368,11 @@ contains
  !> corresponding variable information as a list of `var_info_type`. Multiple stream name
  !> fragments should be separated by "+" (i.e., a plus, meaning "addition"
  !> operation) or "-" (i.e., a minus, meaning "subtraction" operation).
+ !>
  !> A stream name fragment can be a predefined stream name (e.g., "invariant", "input", etc.)
  !> or a single variable name. For example, a stream name of "invariant+input+restart" means
  !> the union of variables in the "invariant", "input", and "restart" streams.
+ !>
  !> Duplicate variable information in the resulting list is discarded.
  !>
  !> (KCW, 2024-06-01)
@@ -2191,6 +1478,11 @@ contains
  !>
  !> ########################################################################################
  pure function parse_stream_name_fragment(stream_name_fragment) result(var_info_list)
+   use module_mpas_config,  only : stream_list_history_indices
+   use module_mpas_config,  only : stream_list_diag_indices
+   use module_mpas_config,  only : stream_list_restart_indices
+   use module_mpas_config,  only : stream_list_mpasout_indices
+
    character(*), intent(in) :: stream_name_fragment
    type(var_info_type), allocatable :: var_info_list(:)
 
@@ -2233,6 +1525,14 @@ contains
          ! Otherwise, include all available fields from stream (default).
       else
          allocate(var_info_list, source=diag_phys_var_info_list)
+      end if
+   case ('mpasout')
+      ! If stream_list provided at runtime, only include requested fields (read and write).
+      ! Otherwise, include all available fields from stream (default).
+      if (allocated(stream_list_mpasout_indices)) then
+         allocate(var_info_list, source=mpasout_var_info_list(stream_list_mpasout_indices))
+      else
+         allocate(var_info_list, source=mpasout_var_info_list)
       end if
    case default
       allocate(var_info_list(0))
@@ -2283,6 +1583,13 @@ contains
 
       if (any(var_name_list == trim(adjustl(stream_name_fragment)))) then
          var_info_list_buffer = pack(diag_phys_var_info_list, var_name_list == trim(adjustl(stream_name_fragment)))
+         var_info_list = [var_info_list, var_info_list_buffer]
+      end if
+
+      var_name_list = mpasout_var_info_list % name
+
+      if (any(var_name_list == trim(adjustl(stream_name_fragment)))) then
+         var_info_list_buffer = pack(mpasout_var_info_list, var_name_list == trim(adjustl(stream_name_fragment)))
          var_info_list = [var_info_list, var_info_list_buffer]
       end if
    end select
@@ -2403,6 +1710,9 @@ contains
                                   field2dreal, field3dreal, field4dreal, field5dreal
    use mpas_kind_types,    only : r4kind, r8kind
    use mpas_pool_routines, only : mpas_pool_get_field
+   use mpas_log,           only : mpas_log_write
+   use mpas_derived_types, only : MPAS_Time_Type, MPAS_LOG_ERR, MPAS_LOG_WARN, MPAS_LOG_CRIT
+   use ufs_mpas_tools,     only : stringify
 
    logical, allocatable, intent(out) :: var_is_present(:)
    logical, allocatable, intent(out) :: var_is_tkr_compatible(:)
@@ -2841,23 +2151,4 @@ contains
    
  end subroutine dyn_mpas_check_variable_status
 
- subroutine create_file_timeStamp(curr_time,timeStampOutFile)
-   use esmf
-   implicit none
-   type (MPAS_Time_type),  intent(in ) :: curr_time
-   character(len=StrKIND), intent(out) :: timeStampOutFile
-   integer :: YY,MM,DD,H,M,S,S_n,S_d,ierr
-   character(len=4) :: yy_str
-   character(len=2) :: mm_str, dd_str, h_str, m_str, s_str
-
-   call ESMF_TimeGet(curr_time % t, YY=YY, MM=MM, DD=DD, H=H, M=M, S=S, Sn=S_n, Sd=S_d, rc=ierr)
-   write(yy_str, '(I4)') YY
-   write(mm_str, '(I2.2)') MM
-   write(dd_str, '(I2.2)') DD
-   write(h_str,  '(I2.2)') H
-   write(m_str,  '(I2.2)') M
-   write(s_str,  '(I2.2)') S
-   timeStampOutFile = yy_str//'-'//mm_str//'-'//dd_str//'_'//h_str//'.'//m_str//'.'//s_str
-
- end subroutine create_file_timeStamp
 end module ufs_mpas_io

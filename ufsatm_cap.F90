@@ -42,7 +42,8 @@ module ufsatm_cap_mod
                                     cplprint_flag, first_kdt, quilting,      &
                                     quilting_restart, pio_rearranger,        &
                                     pio_root
-  use module_mpas_config,     only: mpas_output_times, mpas_restart_times
+  use module_mpas_config,     only: mpas_output_times, mpas_restart_times,   &
+                                    mpas_mpasout_times
 #endif
   use module_fv3_io_def,      only: num_pes_fcst,write_groups,               &
                                     num_files, filename_base,                &
@@ -557,6 +558,7 @@ module ufsatm_cap_mod
                                  default='gregorian',rc=rc)
     if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, line=__LINE__, file=__FILE__)) return
 !
+#ifdef FV3
     call ESMF_ConfigGetAttribute(config=CF,value=quilting, &
                                  label ='quilting:',rc=rc)
     if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, line=__LINE__, file=__FILE__)) return
@@ -566,6 +568,13 @@ module ufsatm_cap_mod
     if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, line=__LINE__, file=__FILE__)) return
 
     if (.not.quilting) quilting_restart = .false.
+#endif
+#ifdef MPAS
+    ! UFS-MPAS writes its output through PIO; the FV3 write grid component (quilting) is not
+    ! used, so the quilting/write-component keys in model_configure are not read.
+    quilting         = .false.
+    quilting_restart = .false.
+#endif
 
 #ifdef FV3
     call ESMF_ConfigGetAttribute(config=CF,value=fv3_end_fms_diag, &
@@ -581,6 +590,7 @@ module ufsatm_cap_mod
     if(mype == 0) print *,'af ufs config,quilting=',quilting,' calendar=', trim(calendar),' iau_offset=',iau_offset, &
       ' noutput_fh=',noutput_fh
 !
+#ifdef FV3
     if ( quilting ) then
       call ESMF_ConfigGetAttribute(config=CF,value=use_saved_routehandles, &
                                    label ='use_saved_routehandles:', &
@@ -621,6 +631,7 @@ module ufsatm_cap_mod
       if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, line=__LINE__, file=__FILE__)) return
 
     endif ! quilting
+#endif
     !
     call ESMF_ConfigGetAttribute(config=CF, value=dt_atmos, label ='dt_atmos:',   rc=rc)
     call ESMF_ConfigGetAttribute(config=CF, value=nfhmax,   label ='nhours_fcst:',rc=rc)
@@ -1723,17 +1734,29 @@ module ufsatm_cap_mod
     call ESMF_TimeIntervalGet( dtimestep, s=dtime, rc=rc )
     if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, line=__LINE__, file=__FILE__)) return
     call init_is_restart_fh(mcurrTime, dtime, .false., restartfh_info)
-    allocate(mpas_restart_times(size(restartfh_info%restartFhTimes)))
-    do ifout =1,size(restartfh_info%restartFhTimes)
-       mpas_restart_times(ifout)%t = restartfh_info%restartFhTimes(ifout)
-    end do
+    if (allocated(mpas_restart_times)) deallocate(mpas_restart_times)
+    if (allocated(restartfh_info%restartFhTimes)) then
+       allocate(mpas_restart_times(size(restartfh_info%restartFhTimes)))
+       do ifout =1,size(restartfh_info%restartFhTimes)
+          mpas_restart_times(ifout)%t = restartfh_info%restartFhTimes(ifout)
+       end do
+    end if
 
     ! Setup MPAS diagnostic stream times.
     ! NOT YET IMPLEMENTED
     ! This will default to being the same as the output stream.
 
-    ! Setup MPAS da stream times.
-    ! NOT YET IMPLEMENTED
+    ! Setup MPAS da_state (mpasout) stream times (model_configure: mpasout_fh).
+    ! If mpasout_fh is not set, no mpasout files are written.
+    call init_is_restart_fh(mcurrTime, dtime, .false., dafh_info, key='mpasout_fh')
+    if (allocated(mpas_mpasout_times)) deallocate(mpas_mpasout_times)
+    if (allocated(dafh_info%restartFhTimes)) then
+       allocate(mpas_mpasout_times(size(dafh_info%restartFhTimes)))
+       do ifout =1,size(dafh_info%restartFhTimes)
+          mpas_mpasout_times(ifout)%t = dafh_info%restartFhTimes(ifout)
+       end do
+    end if
+
 #endif
   end subroutine ModelSetRunClock
 

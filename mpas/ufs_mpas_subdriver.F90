@@ -19,19 +19,21 @@ module ufs_mpas_subdriver
   use mpas_kind_types,    only : StrKIND, rkind
   use mpas_derived_types, only : MPAS_LOG_ERR, MPAS_LOG_CRIT
   use mpas_log,           only : mpas_log_write
-  use module_mpas_config, only : pioid_ic, pioid_restart, oro_filename
+  use module_mpas_config, only : pioid_ic, pioid_invariant, pioid_restart, oro_filename
+  use module_mpas_config, only : warm_start, restart_run
   use module_mpas_config, only : fcst_mpi_comm
   use module_mpas_config, only : zref, zref_edge, sphere_radius, pref, pref_edge
   use module_mpas_config, only : maxNCells, maxEdges, nVertLevels
   use module_mpas_config, only : nCellsGlobal, nEdgesGlobal, nVerticesGlobal
   use module_mpas_config, only : nEdgesSolve, nVerticesSolve, nVertLevelsSolve
   use module_mpas_config, only : dt_atmos, n_atmos
-  use module_mpas_config, only : latCellGlobal, lonCellGlobal, areaCellGlobal
   use module_mpas_config, only : nml_filename, nml_funit
-  use module_mpas_config, only : mpas_output_times, mpas_restart_times
-  use module_mpas_config, only : out_file_index, restart_file_index
+  use module_mpas_config, only : mpas_output_times, mpas_restart_times, mpas_mpasout_times
+  use module_mpas_config, only : out_file_index, restart_file_index, mpasout_file_index
+  use module_mpas_config, only : pio_subsystem_ic, pioid_oro
   use ufs_mpas_tools
-  use ufs_mpas_io
+  use ufs_mpas_io_mod
+  use ufs_mpas_io,        only : ufs_mpas_read_warm_start, ufs_mpas_read_restart
   use ufs_mpas_boundaries
   use ufs_mpas_constituents
 
@@ -42,9 +44,11 @@ module ufs_mpas_subdriver
   public :: ufs_mpas_init
   public :: ufs_mpas_run
   public :: ufs_mpas_write_streams
+  public :: ufs_mpas_mpasout_due
+  public :: ufs_mpas_history_due
+  public :: ufs_mpas_restart_due
 
   logical :: init_lbc    = .true.
-  integer :: nRecord_lbc = 1
 
 contains
 
@@ -76,7 +80,8 @@ contains
     use mpas_vector_reconstruction, only : mpas_init_reconstruct
     use mpas_timekeeping,           only : mpas_NOW
     ! PIO
-    use pio,                        only : pio_global, pio_get_att
+    use pio,                        only : pio_global, pio_get_att, pio_closefile, file_desc_t
+    use module_mpas_config,         only : latCell, lonCell
     ! Arguments
     integer,          intent(in   ) :: me, master
     type(MPI_Comm),   intent(in   ) :: mpicomm
@@ -95,6 +100,9 @@ contains
     integer, pointer :: num_scalars
     logical, pointer :: config_apply_lbcs
     logical :: file_exists
+    !> File with the mesh and the static fields: ic_filename (init.nc) for a cold start,
+    !> invariant_filename for a warm start (an mpasout file has neither).
+    type(file_desc_t), pointer :: pioid_static
 
     ! Setup MPAS infrastructure
     allocate(corelist, stat=ierr)
@@ -166,7 +174,7 @@ contains
     ! Set other MPAS required configuration information.
     call mpas_pool_add_config(domain_ptr % configs, 'config_restart_timestamp_name',  'restart_timestamp')
     call mpas_pool_add_config(domain_ptr % configs, 'config_IAU_option',              'off')
-    call mpas_pool_add_config(domain_ptr % configs, 'config_do_DAcycling',            .false.)
+    call mpas_pool_add_config(domain_ptr % configs, 'config_do_DAcycling',            warm_start)
     call mpas_pool_add_config(domain_ptr % configs, 'config_halo_exch_method',        'mpas_halo')
     call mpas_pool_add_config(domain_ptr % configs, 'config_gpu_aware_mpi',           .false.)
     call mpas_pool_add_config(domain_ptr % configs, 'config_mix_scalars',             .false.)
@@ -220,13 +228,19 @@ contains
     ! allocate scalars separately from other Registry-defined fields
     call mpas_pool_add_config(domain_ptr % configs, 'cam_pcnst', nconst)
 
+    if (warm_start) then
+       pioid_static => pioid_invariant
+    else
+       pioid_static => pioid_ic
+    end if
+
     ! Call MPAS framework bootstrap (phase 1)
-    call mpas_bootstrap_framework_phase1(domain_ptr, "external mesh file", mpas_IO_NETCDF, pio_file_desc=pioid_ic)
+    call mpas_bootstrap_framework_phase1(domain_ptr, "external mesh file", mpas_IO_NETCDF, pio_file_desc=pioid_static)
 
     !
     ! Finalize the setup of blocks and fields
     !
-    call mpas_bootstrap_framework_phase2(domain_ptr, pio_file_desc=pioid_ic)
+    call mpas_bootstrap_framework_phase2(domain_ptr, pio_file_desc=pioid_static)
 
     !
     ! END OF MPAS-Model/src/driver/mpas_subdriver.F:mpas_init()
@@ -265,7 +279,7 @@ contains
     !
     ! Read in static (invariant) data
     !
-    call dyn_mpas_read_write_stream(domain_ptr % clock,  'r', 'invariant', pio_file_desc=pioid_ic, &
+    call dyn_mpas_read_write_stream(domain_ptr % clock,  'r', 'invariant', pio_file_desc=pioid_static, &
                                     ierr=ierr, timeLevel=1, whence=mpas_NOW, nRecord=1, debug=debug)
     if (ierr /= MPAS_STREAM_MGR_NOERR) then
        call mpas_log_write(subname // " Could not read from ''invariant'' stream ",messageType=MPAS_LOG_CRIT)
@@ -286,10 +300,15 @@ contains
     nullify (mesh)
 
     ! Read the global sphere_radius attribute.  This is needed to normalize the cell areas.
-    ierr = pio_get_att(pioid_ic, pio_global, 'sphere_radius', domain_ptr % sphere_radius)
+    ierr = pio_get_att(pioid_static, pio_global, 'sphere_radius', domain_ptr % sphere_radius)
     if( ierr /= 0 ) then
        call mpas_log_write(subname // " Could not find sphere_radius PIO attribute",messageType=MPAS_LOG_CRIT)
     endif
+
+    ! All reads of the mesh and static fields are done. Close the warm start's invariant file;
+    ! a cold start's file (init.nc) stays open for the input and sfc_input streams.
+    if (warm_start) call pio_closefile(pioid_invariant)
+    nullify(pioid_static)
 
     ! FROM CAM/dyn_grid.F90:dyn_grid_init()
     ! Query global grid dimensions from MPAS
@@ -298,9 +317,19 @@ contains
     ! Setup constants
     call mpas_constants_compute_derived()
 
-    ! Set MPAS mesh lon/lat/area.
-    allocate(latCellGlobal(nCellsGlobal), lonCellGlobal(nCellsGlobal), areaCellGlobal(nCellsGlobal))
-    call ufs_mpas_get_global_coords(latCellGlobal, lonCellGlobal, areaCellGlobal)
+    ! Coordinates of this task's cells (atmos_model sets up the physics columns from them;
+    ! nCellsSolve is set by ufs_mpas_get_global_dims).
+    call mpas_pool_get_subpool(domain_ptr % blocklist % structs, 'mesh', mesh)
+    call mpas_pool_get_array(mesh, 'latCell', latCell)
+    call mpas_pool_get_array(mesh, 'lonCell', lonCell)
+    nullify(mesh)
+
+    !
+    ! Read in MPAS Stream_list file(s) (master processor only in ufs_mpas_read_stream_lists).
+    ! Done here, before the core initialization, because a warm start reads the mpasout
+    ! stream with the stream_list_mpasout subset.
+    !
+    call ufs_mpas_read_stream_lists(me, master, mpicomm)
 
     !
     ! Initialize core
@@ -399,19 +428,30 @@ contains
     call mpas_pool_get_config(domain_ptr % blocklist % configs, 'config_dt', dt)
     dt_dycore = dt
 
-    !
-    ! Read in initial-conditions
-    !
-    call mpas_log_write('Reading in MPAS initial condition file.')
-    call dyn_mpas_read_write_stream(clock, 'r', 'input', pio_file_desc=pioid_ic, ierr=ierr, &
-                                    timeLevel=1, whence=mpas_NOW, nRecord=1, debug=debug)
-    if (ierr /= MPAS_STREAM_MGR_NOERR) then
-       call mpas_log_write(subname // " Could not read from ''input'' stream ",messageType=MPAS_LOG_CRIT)
-    end if
-    call dyn_mpas_read_write_stream(clock, 'r', 'sfc_input', pio_file_desc=pioid_ic, ierr=ierr, &
-                                    timeLevel=1, whence=mpas_NOW, nRecord=1, debug=debug)
-    if (ierr /= MPAS_STREAM_MGR_NOERR) then
-       call mpas_log_write(subname // " Could not read from ''sfc_input'' stream ",messageType=MPAS_LOG_CRIT)
+    if (warm_start) then
+       !
+       ! Warm start: ic_filename is an mpasout (da_state) file. Its mpasout stream provides the
+       ! state and the surface fields that cycling can change. (The mesh and the static fields
+       ! were read earlier, in ufs_mpas_init, from the invariant file.) After this read,
+       ! atm_mpas_init_block, called later in this routine, rebuilds the coupled dynamics fields
+       ! (theta_m, rho_zz, ru, rw, ...) from u, w, theta, rho and the scalars.
+       !
+       call ufs_mpas_read_warm_start(debug)
+    else
+       !
+       ! Cold start: read in initial-conditions
+       !
+       call mpas_log_write('Reading in MPAS initial condition file.')
+       call dyn_mpas_read_write_stream(clock, 'r', 'input', pio_file_desc=pioid_ic, ierr=ierr, &
+                                       timeLevel=1, whence=mpas_NOW, nRecord=1, debug=debug)
+       if (ierr /= MPAS_STREAM_MGR_NOERR) then
+          call mpas_log_write(subname // " Could not read from ''input'' stream ",messageType=MPAS_LOG_CRIT)
+       end if
+       call dyn_mpas_read_write_stream(clock, 'r', 'sfc_input', pio_file_desc=pioid_ic, ierr=ierr, &
+                                       timeLevel=1, whence=mpas_NOW, nRecord=1, debug=debug)
+       if (ierr /= MPAS_STREAM_MGR_NOERR) then
+          call mpas_log_write(subname // " Could not read from ''sfc_input'' stream ",messageType=MPAS_LOG_CRIT)
+       end if
     end if
 
     !
@@ -427,12 +467,17 @@ contains
     end if
 
     !
-    ! Read in restart data.
+    ! Restart: read the restart stream over the IC fields (the IC file still provides the
+    ! mesh and the static fields).
     !
     if (config_do_restart) then
-       call mpas_log_write('Reading in MPAS restart stream.')
-       call dyn_mpas_read_write_stream(clock, 'r', 'restart', pio_file_desc=pioid_restart, ierr=ierr, &
-                                       timeLevel=1, whence=mpas_NOW, nRecord=1, debug=debug)
+       ! Scalars without LBC data are held at their initial values on the boundary
+       ! (ufs_mpas_atm_update_bdy_tend); keep the initial-condition values for that.
+       call mpas_pool_get_subpool(domain_ptr % blocklist % structs, 'state', state)
+       call mpas_pool_get_array(state, 'scalars', field_3d_real, timeLevel=1)
+       lbc_hold_scalars = field_3d_real
+       nullify(state, field_3d_real)
+       call ufs_mpas_read_restart(debug)
     end if
 
     if (.not. config_do_restart) then
@@ -547,10 +592,13 @@ contains
        end if
     endif
 
-    ! Initialize microphysics diabatic heting rate
-    call mpas_pool_get_subpool(domain_ptr % blocklist % structs, 'tend', tend_pool)
-    call mpas_pool_get_array(tend_pool, 'rt_diabatic_tend', rt_diabatic_tend)
-    rt_diabatic_tend(:,:) = 0.0_RKIND
+    ! Initialize microphysics diabatic heting rate. A restart has it from the restart file
+    ! (set by the previous step's microphysics, used by the next step's dynamics).
+    if (.not. restart_run) then
+       call mpas_pool_get_subpool(domain_ptr % blocklist % structs, 'tend', tend_pool)
+       call mpas_pool_get_array(tend_pool, 'rt_diabatic_tend', rt_diabatic_tend)
+       rt_diabatic_tend(:,:) = 0.0_RKIND
+    end if
 
     call mpas_log_write('Successful initialization of MPAS dynamical core')
 
@@ -588,7 +636,8 @@ contains
     real (kind=R8KIND) :: integ_start_time, integ_stop_time
     logical, pointer :: config_apply_lbcs, do_sppt
     type(mpas_timeinterval_type) :: mpas_time_interval
-    real (kind=RKIND) :: start_time, stop_time
+    ! Must be R8KIND. RKIND is 32-bit when built with SINGLE_PRECISION, too coarse for MPI_Wtime().
+    real (kind=R8KIND) :: start_time, stop_time
 
     ! Start dynamics timer
     start_time = MPI_Wtime()
@@ -627,9 +676,9 @@ contains
     if (config_apply_lbcs .and. init_lbc) then
        call mpas_log_write('--------------------------------------------------')
        call mpas_log_write('Compute initial lateral boundary conditions for timestep '//trim(timeStamp))
-       call ufs_mpas_atm_update_bdy_tend(clock, domain_ptr % blocklist, .true., nRecord_lbc, ierr, debug)
+       call ufs_mpas_atm_update_bdy_tend(clock, domain_ptr % blocklist, .true.,  ierr, debug)
        if (ierr /= 0) then
-          call mpas_log_write('Failed to process LBC data at next time after '//trim(timeStamp), messageType=MPAS_LOG_ERR)
+          call mpas_log_write(subname //' Failed to process LBC data at next time after '//trim(timeStamp), messageType=MPAS_LOG_ERR)
           return
        end if
        init_lbc = .false.
@@ -655,12 +704,11 @@ contains
        !
        if (config_apply_lbcs) then
           if (LBC_intv_end .LE. timeNow) then
-             nRecord_lbc = nRecord_lbc + 1
              call mpas_log_write('--------------------------------------------------')
              call mpas_log_write('Update lateral boundary conditions for timestep '//trim(timeStamp))
-             call ufs_mpas_atm_update_bdy_tend(clock, domain_ptr % blocklist, .false., nRecord_lbc, ierr, debug)
+             call ufs_mpas_atm_update_bdy_tend(clock, domain_ptr % blocklist, .false., ierr, debug)
              if (ierr /= 0) then
-                call mpas_log_write('Failed to process LBC data at next time after '//trim(timeStamp), messageType=MPAS_LOG_ERR)
+                call mpas_log_write(subname // ' Failed to process LBC data at next time after '//trim(timeStamp), messageType=MPAS_LOG_ERR)
                 return
              end if
           end if
@@ -696,9 +744,71 @@ contains
     end do
     call mpas_log_write('MPAS dynamics stop timestep')
     stop_time = MPI_Wtime()
-    mpasClock = mpasCLock + + (stop_time - start_time)
+    mpasClock = mpasClock + (stop_time - start_time)
 
   end subroutine ufs_mpas_run
+
+  !> #########################################################################################
+  !> Returns .true. when the next ufs_mpas_write_streams call will write an mpasout file.
+  !>
+  !> #########################################################################################
+  logical function ufs_mpas_mpasout_due()
+    use mpas_derived_types, only : mpas_Time_type
+    use mpas_timekeeping,   only : mpas_get_clock_time, mpas_NOW, operator(.EQ.)
+    type (mpas_Time_type) :: timeNow
+    integer :: ierr
+
+    ufs_mpas_mpasout_due = .false.
+    if (.not. allocated(mpas_mpasout_times)) return
+    if (mpasout_file_index > size(mpas_mpasout_times)) return
+    timeNow = mpas_get_clock_time(clock, mpas_NOW, ierr=ierr)
+    if (ierr /= 0) return
+    ufs_mpas_mpasout_due = (timeNow .EQ. mpas_mpasout_times(mpasout_file_index))
+  end function ufs_mpas_mpasout_due
+
+  !> #########################################################################################
+  !> Returns .true. when the next ufs_mpas_write_streams call will write a history file.
+  !>
+  !> #########################################################################################
+  logical function ufs_mpas_history_due()
+    use mpas_derived_types, only : mpas_Time_type
+    use mpas_timekeeping,   only : mpas_get_clock_time, mpas_NOW, operator(.EQ.)
+    type (mpas_Time_type) :: timeNow
+    integer :: ierr
+
+    ufs_mpas_history_due = .false.
+    if (.not. allocated(mpas_output_times)) return
+    if (out_file_index > size(mpas_output_times)) return
+    timeNow = mpas_get_clock_time(clock, mpas_NOW, ierr=ierr)
+    if (ierr /= 0) return
+    ufs_mpas_history_due = (timeNow .EQ. mpas_output_times(out_file_index))
+  end function ufs_mpas_history_due
+
+  !> #########################################################################################
+  !> Returns .true. when the next ufs_mpas_write_streams call will write a restart file, and
+  !> the file time stamp (as in restart.<timestamp>.nc).
+  !>
+  !> #########################################################################################
+  logical function ufs_mpas_restart_due(timestamp)
+    use mpas_derived_types, only : mpas_Time_type
+    use mpas_timekeeping,   only : mpas_get_clock_time, mpas_NOW, operator(.EQ.)
+    character(len=*), intent(out) :: timestamp
+    type (mpas_Time_type) :: timeNow
+    character(len=StrKIND) :: stamp
+    integer :: ierr
+
+    ufs_mpas_restart_due = .false.
+    timestamp = ''
+    if (.not. allocated(mpas_restart_times)) return
+    if (restart_file_index > size(mpas_restart_times)) return
+    timeNow = mpas_get_clock_time(clock, mpas_NOW, ierr=ierr)
+    if (ierr /= 0) return
+    ufs_mpas_restart_due = (timeNow .EQ. mpas_restart_times(restart_file_index))
+    if (ufs_mpas_restart_due) then
+       call create_file_timeStamp(timeNow, stamp)
+       timestamp = trim(stamp)
+    end if
+  end function ufs_mpas_restart_due
 
   !> #########################################################################################
   !> Procedure  to write MPAS output/diag_phys/restart streams
@@ -706,6 +816,7 @@ contains
   !> #########################################################################################
   subroutine ufs_mpas_write_streams(outClock, debug, phys_diag)
     use atm_core,           only : atm_compute_output_diagnostics
+    use ufs_mpas_io_diag,   only : ufs_mpas_reset_diag_max
     use mpas_derived_types, only : mpas_Time_type, mpas_pool_type
     use mpas_kind_types,    only : StrKIND, R8KIND
     use mpas_pool_routines, only : mpas_pool_get_subpool
@@ -732,20 +843,45 @@ contains
     call create_file_timeStamp(timeNow, timeStampOutFile)
 
     ! Output stream
-    if (timeNow .EQ. mpas_output_times(out_file_index)) then
-       call ufs_mpas_write("output", timeStampOutFile, debug)
-       if (phys_diag) call ufs_mpas_write("diag_phys", timeStampOutFile, debug)
-       out_file_index = out_file_index + 1
+    ! (out_file_index/restart_file_index run past the end of their lists once the last
+    !  time has been written, so check the bounds before comparing.)
+    if (allocated(mpas_output_times)) then
+       if (out_file_index <= size(mpas_output_times)) then
+          if (timeNow .EQ. mpas_output_times(out_file_index)) then
+             call ufs_mpas_write("output", timeStampOutFile, debug)
+             if (phys_diag) then
+                call ufs_mpas_write("diag_phys", timeStampOutFile, debug)
+                ! Start the next "maximum since the last output" window.
+                call ufs_mpas_reset_diag_max()
+             end if
+             out_file_index = out_file_index + 1
+          end if
+       end if
     end if
 
     ! Restart stream
     if (allocated(mpas_restart_times)) then
-       if (timeNow .EQ. mpas_restart_times(restart_file_index)) then
-          call ufs_mpas_write("restart", timeStampOutFile, debug)
-          restart_file_index = restart_file_index + 1
+       if (restart_file_index <= size(mpas_restart_times)) then
+          if (timeNow .EQ. mpas_restart_times(restart_file_index)) then
+             call ufs_mpas_write("restart", timeStampOutFile, debug)
+             restart_file_index = restart_file_index + 1
+          end if
        end if
     end if
 
+    ! da_state (mpasout) stream
+    ! The mpasout-only fields are filled from the CCPP data (ufs_mpas_fill_mpasout) in
+    ! atmos_model_output before this call (also before history writes, which carry some of
+    ! the same land-surface fields).
+    if (allocated(mpas_mpasout_times)) then
+       if (mpasout_file_index <= size(mpas_mpasout_times)) then
+          if (timeNow .EQ. mpas_mpasout_times(mpasout_file_index)) then
+             call ufs_mpas_write("mpasout", timeStampOutFile, debug)
+             mpasout_file_index = mpasout_file_index + 1
+          end if
+       end if
+    end if
+    
     stop_time = MPI_Wtime()
     outClock = outClock + (stop_time - start_time)
   end subroutine ufs_mpas_write_streams
@@ -841,6 +977,8 @@ contains
     logical                 :: mpas_sfc_albedo                     = .true.
     logical                 :: mpas_frac_seaice                    = .true.
     character (len=StrKIND) :: mpas_lsm_scheme                     = 'sf_ruc'
+    integer                 :: mpas_input_soil_temperature_lag     = 140
+    integer                 :: mpas_noznlev                        = 59
     logical                 :: mpas_print_global_minmax_tend_ps    = .false.
     logical                 :: mpas_print_detailed_minmax_tend_ps  = .false.
     ! Namelist nam_stochy
@@ -896,7 +1034,8 @@ contains
          mpas_print_global_minmax_sca, mpas_print_global_minmax_tend_ps,                      &
          mpas_print_detailed_minmax_tend_ps
     !
-    namelist /mpas_physics/ mpas_sfc_albedo, mpas_frac_seaice, mpas_lsm_scheme
+    namelist /mpas_physics/ mpas_sfc_albedo, mpas_frac_seaice, mpas_lsm_scheme,               &
+         mpas_input_soil_temperature_lag, mpas_noznlev
     !
     namelist /mpas_nam_stochy/ mpas_do_sppt, mpas_do_skeb, mpas_spptint, mpas_sppt_1,         &
          mpas_sppt_2, mpas_sppt_3, mpas_sppt_tau_1, mpas_sppt_tau_2, mpas_sppt_tau_3,         &
@@ -1029,6 +1168,8 @@ contains
     call mpi_bcast(mpas_sfc_albedo,                     1, mpi_logical,   master, mpicomm, mpierr)
     call mpi_bcast(mpas_frac_seaice,                    1, mpi_logical,   master, mpicomm, mpierr)
     call mpi_bcast(mpas_lsm_scheme,               StrKIND, mpi_character, master, mpicomm, mpierr)
+    call mpi_bcast(mpas_input_soil_temperature_lag,     1, mpi_integer,   master, mpicomm, mpierr)
+    call mpi_bcast(mpas_noznlev,                        1, mpi_integer,   master, mpicomm, mpierr)
 
     call mpi_bcast(mpas_print_global_minmax_tend_ps,    1, mpi_logical,   master, mpicomm, mpierr)
     call mpi_bcast(mpas_print_detailed_minmax_tend_ps,  1, mpi_logical,   master, mpicomm, mpierr)
@@ -1114,7 +1255,13 @@ contains
     !
     call mpas_pool_add_config(configPool, 'config_block_decomp_file_prefix',       mpas_block_decomp_file_prefix)
     !
-    call mpas_pool_add_config(configPool, 'config_do_restart',                     mpas_do_restart)
+    ! A restart is requested with restart_run in atmos_model_nml, which also restarts the
+    ! CCPP physics; mpas_do_restart alone would restart the dynamics only.
+    if (mpas_do_restart .and. .not. restart_run) then
+       call mpas_log_write('read_mpas_namelist: set restart_run = .true. in atmos_model_nml '// &
+                           'for a restart (mpas_do_restart restarts only the dynamics)', messageType=MPAS_LOG_CRIT)
+    end if
+    call mpas_pool_add_config(configPool, 'config_do_restart',                     restart_run)
     !
     call mpas_pool_add_config(configPool, 'config_print_global_minmax_vel',        mpas_print_global_minmax_vel)
     call mpas_pool_add_config(configPool, 'config_print_detailed_minmax_vel',      mpas_print_detailed_minmax_vel)
@@ -1125,6 +1272,8 @@ contains
     call mpas_pool_add_config(configPool, 'config_sfc_albedo',                     mpas_sfc_albedo)
     call mpas_pool_add_config(configPool, 'config_frac_seaice',                    mpas_frac_seaice)
     call mpas_pool_add_config(configPool, 'config_lsm_scheme',                     mpas_lsm_scheme)
+    call mpas_pool_add_config(configPool, 'input_soil_temperature_lag',            mpas_input_soil_temperature_lag)
+    call mpas_pool_add_config(configPool, 'noznlev',                               mpas_noznlev)
     !
     call mpas_pool_add_config(configPool, 'do_sppt',                               mpas_do_sppt)
     call mpas_pool_add_config(configPool, 'do_skeb',                               mpas_do_skeb)
@@ -1216,6 +1365,8 @@ contains
        call mpas_log_write('   mpas_sfc_albedo                     = '//log2str(mpas_sfc_albedo))
        call mpas_log_write('   mpas_frac_seaice                    = '//log2str(mpas_frac_seaice))
        call mpas_log_write('   mpas_lsm_scheme                     = '//trim(mpas_lsm_scheme))
+       call mpas_log_write('   mpas_input_soil_temperature_lag     = '//trim(int2str(mpas_input_soil_temperature_lag)))
+       call mpas_log_write('   mpas_noznlev                        = '//trim(int2str(mpas_noznlev)))
        call mpas_log_write('----------------------------- stochastic physics namelist -------------------------------')
        call mpas_log_write('   do_sppt                             = '//log2str(mpas_do_sppt))
        call mpas_log_write('   do_skeb                             = '//log2str(mpas_do_skeb))
@@ -1240,4 +1391,135 @@ contains
     end if
  end subroutine read_mpas_namelist
 
+ !> ########################################################################################
+ !>
+ !> \brief  Returns global mesh dimensions
+ !> \author Michael Duda
+ !> \date   22 August 2019
+ !> \details
+ !>  This routine returns on all tasks the number of global cells, edges,
+ !>  vertices, maxEdges, vertical layers, and the maximum number of cells owned by any task.
+ !>
+ !> \update: Dustin Swales April 2025 - Modified for use in UWM
+ !>
+ !> ########################################################################################
+ subroutine ufs_mpas_get_global_dims(nCellsGlobal, nEdgesGlobal, nVerticesGlobal, maxEdges,&
+      nVertLevels, maxNCells)
+   use mpas_pool_routines, only : mpas_pool_get_subpool, mpas_pool_get_dimension
+   use mpas_derived_types, only : mpas_pool_type
+   use mpas_dmpar,         only : mpas_dmpar_sum_int, mpas_dmpar_max_int
+   use module_mpas_config, only : nCellsSolve, nEdgesSolve, nVerticesSolve
+
+   integer, intent(out) :: nCellsGlobal
+   integer, intent(out) :: nEdgesGlobal
+   integer, intent(out) :: nVerticesGlobal
+   integer, intent(out) :: maxEdges
+   integer, intent(out) :: nVertLevels
+   integer, intent(out) :: maxNCells
+
+   integer, pointer :: maxEdgesLocal
+   integer, pointer :: nVertLevelsLocal
+
+   type (mpas_pool_type), pointer :: meshPool
+
+   call mpas_pool_get_subpool(domain_ptr % blocklist % structs, 'mesh', meshPool)
+   call mpas_pool_get_dimension(meshPool, 'nCellsSolve', nCellsSolve)
+   call mpas_pool_get_dimension(meshPool, 'nEdgesSolve', nEdgesSolve)
+   call mpas_pool_get_dimension(meshPool, 'nVerticesSolve', nVerticesSolve)
+   call mpas_pool_get_dimension(meshPool, 'maxEdges', maxEdgesLocal)
+   call mpas_pool_get_dimension(meshPool, 'nVertLevels', nVertLevelsLocal)
+
+   call mpas_dmpar_sum_int(domain_ptr % dminfo, nCellsSolve, nCellsGlobal)
+   call mpas_dmpar_sum_int(domain_ptr % dminfo, nEdgesSolve, nEdgesGlobal)
+   call mpas_dmpar_sum_int(domain_ptr % dminfo, nVerticesSolve, nVerticesGlobal)
+
+   maxEdges = maxEdgesLocal
+   nVertLevels = nVertLevelsLocal
+
+   call mpas_dmpar_max_int(domain_ptr % dminfo, nCellsSolve, maxNCells)
+
+ end subroutine ufs_mpas_get_global_dims
+
+ !> ########################################################################################
+  !>
+  !> \brief  Computes local unit north, east, and edge-normal vectors
+  !> \author Michael Duda
+  !> \date   15 January 2020
+  !> \details
+  !>  This routine computes the local unit north and east vectors at all cell
+  !>  centers, storing the resulting fields in the mesh pool as 'north' and
+  !>  'east'. It also computes the edge-normal unit vectors by calling
+  !>  the mpas_initialize_vectors routine. Before this routine is called,
+  !>  the mesh pool must contain 'latCell' and 'lonCell' fields that are valid
+  !>  for all cells (not just solve cells), plus any fields that are required
+  !>  by the mpas_initialize_vectors routine.
+  !>
+  !> \update: Dustin Swales April 2025 - Modified for use in UWM
+  !>
+  !> ########################################################################################
+ subroutine ufs_mpas_compute_unit_vectors()
+   use mpas_pool_routines,     only : mpas_pool_get_subpool, mpas_pool_get_dimension, mpas_pool_get_array
+   use mpas_derived_types,     only : mpas_pool_type
+   use mpas_kind_types,        only : RKIND
+   use mpas_vector_operations, only : mpas_initialize_vectors
+   use module_mpas_config,     only : latCell, lonCell
+   
+   type (mpas_pool_type), pointer :: meshPool
+   real(kind=RKIND), dimension(:,:), pointer :: east, north
+   integer, pointer :: nCells
+   integer :: iCell
+
+   call mpas_pool_get_subpool(domain_ptr % blocklist % structs, 'mesh', meshPool)
+   call mpas_pool_get_dimension(meshPool, 'nCells', nCells)
+   call mpas_pool_get_array(meshPool, 'latCell', latCell)
+   call mpas_pool_get_array(meshPool, 'lonCell', lonCell)
+   call mpas_pool_get_array(meshPool, 'east', east)
+   call mpas_pool_get_array(meshPool, 'north', north)
+
+   do iCell = 1, nCells
+      east(1,iCell) = -sin(lonCell(iCell))
+      east(2,iCell) =  cos(lonCell(iCell))
+      east(3,iCell) =  0.0_RKIND
+
+      ! Normalize
+      east(1:3,iCell) = east(1:3,iCell) / sqrt(sum(east(1:3,iCell) * east(1:3,iCell)))
+
+      north(1,iCell) = -cos(lonCell(iCell))*sin(latCell(iCell))
+      north(2,iCell) = -sin(lonCell(iCell))*sin(latCell(iCell))
+      north(3,iCell) =  cos(latCell(iCell))
+
+      ! Normalize
+      north(1:3,iCell) = north(1:3,iCell) / sqrt(sum(north(1:3,iCell) * north(1:3,iCell)))
+
+   end do
+
+   call mpas_initialize_vectors(meshPool)
+
+ end subroutine ufs_mpas_compute_unit_vectors
+
+ !> ########################################################################################
+ !> Helper routine to convert timestamp
+ !>
+ !> ########################################################################################
+ subroutine create_file_timeStamp(curr_time,timeStampOutFile)
+   use esmf
+   use mpas_derived_types,  only : MPAS_Time_Type
+   implicit none
+   type (MPAS_Time_type),  intent(in ) :: curr_time
+   character(len=StrKIND), intent(out) :: timeStampOutFile
+   integer :: YY,MM,DD,H,M,S,S_n,S_d,ierr
+   character(len=4) :: yy_str
+   character(len=2) :: mm_str, dd_str, h_str, m_str, s_str
+
+   call ESMF_TimeGet(curr_time % t, YY=YY, MM=MM, DD=DD, H=H, M=M, S=S, Sn=S_n, Sd=S_d, rc=ierr)
+   write(yy_str, '(I4)') YY
+   write(mm_str, '(I2.2)') MM
+   write(dd_str, '(I2.2)') DD
+   write(h_str,  '(I2.2)') H
+   write(m_str,  '(I2.2)') M
+   write(s_str,  '(I2.2)') S
+   timeStampOutFile = yy_str//'-'//mm_str//'-'//dd_str//'_'//h_str//'.'//m_str//'.'//s_str
+
+ end subroutine create_file_timeStamp
+ 
 end module ufs_mpas_subdriver

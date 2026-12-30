@@ -5797,14 +5797,13 @@ module GFS_typedefs
        Model%ntgnc            = get_physics_tracer_index('ng', Model)
        Model%nthnc            = get_physics_tracer_index('nh', Model)
        Model%ntwa             = get_physics_tracer_index('nwfa', Model)
+       Model%ntgv             = get_physics_tracer_index('volg', Model)
        Model%ntia             = get_physics_tracer_index('nifa', Model)
     endif
     Model%ntke             = get_physics_tracer_index('sgs_tke', Model)
     Model%ntsigma          = get_physics_tracer_index('sigmab', Model)
     Model%ntomega          = get_physics_tracer_index('omegab', Model)
     Model%nqrimef          = get_physics_tracer_index('q_rimef', Model)
-    Model%ntwa             = get_physics_tracer_index('liq_aero', Model)
-    Model%ntia             = get_physics_tracer_index('ice_aero', Model)
     if (Model%cpl_fire) then
     Model%ntfsmoke         = get_physics_tracer_index('fsmoke', Model)
     endif
@@ -6727,6 +6726,12 @@ module GFS_typedefs
       end if
       if (.not. Model%effr_in) then
         print *,' Thompson MP requires effr_in to be set to .true. - job aborted'
+        stop
+      end if
+      if (Model%imp_physics == Model%imp_physics_tempo .and. Model%lthailaware .and. &
+          (Model%ntgnc <= 0 .or. Model%ntgv <= 0)) then
+        print *,' TEMPO hail-aware (lthailaware) requires the graupel number and volume tracers', &
+                ' (graupel_nc/graupel_vol with FV3, ng/volg with MPAS) - job aborted'
         stop
       end if
       if (Model%me == Model%master) print *,' Using Thompson/TEMPO double moment microphysics', &
