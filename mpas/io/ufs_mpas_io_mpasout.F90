@@ -525,7 +525,7 @@ contains
           end if
 
           ! ------------------------------------------------------------------------------
-          ! RUC land-surface model state
+          ! Land-surface model state: RUC
           ! ------------------------------------------------------------------------------
           if (control % lsm == control % lsm_ruc) then
              nsoil = min(nSoilLevels, control % lsoil_lsm)
@@ -555,6 +555,16 @@ contains
                 tsnav(iCol)      = min(0._RKIND, 0.5_RKIND*real(surface % tisfc(iCol) + &
                                        surface % tsnow_ice(iCol), RKIND) - t0c)
              end select
+
+          ! ------------------------------------------------------------------------------
+          ! Noah / Noah-MP soil state (smc/stc/slc, control%lsoil levels; the reverse of
+          ! the mapping from the MPAS soil fields in ufs_mpas_sfc_to_physics)
+          ! ------------------------------------------------------------------------------
+          else if (control % lsm == control % lsm_noah .or. control % lsm == control % lsm_noahmp) then
+             nsoil = min(nSoilLevels, control % lsoil)
+             tslb(1:nsoil,iCol)  = surface % stc(iCol,1:nsoil)
+             smois(1:nsoil,iCol) = surface % smc(iCol,1:nsoil)
+             if (associated(surface % slc)) sh2o(1:nsoil,iCol) = surface % slc(iCol,1:nsoil)
           end if
 
           ! Saturation mixing ratio at the skin temperature (RUC keeps it internal)

@@ -1028,6 +1028,8 @@ contains
         do iLev=1, min(nSoilLevels, control % lsoil)
           surface % smc(iCol, iLev) = smois(iLev, iCol)
           surface % stc(iCol, iLev) = tslb(iLev, iCol)
+          ! Liquid soil moisture (Noah/Noah-MP use it with smc/stc; nothing else sets it)
+          if (associated(surface % slc)) surface % slc(iCol, iLev) = sh2o(iLev, iCol)
        end do
       end do
     end do
