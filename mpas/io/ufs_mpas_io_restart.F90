@@ -52,7 +52,10 @@ module ufs_mpas_io_restart
        var_info_type('surface_pressure'                , 'real'      , 1), &
        ! Set after the CCPP microphysics (ufs_microphysics_to_mpas) and used by the next
        ! step's dynamics (atm_recover_large_step_variables).
-       var_info_type('rt_diabatic_tend'                , 'real'      , 2)  &
+       var_info_type('rt_diabatic_tend'                , 'real'      , 2), &
+       ! Maximum since the last diag_phys output (ufs_mpas_phys_diag), for a restart that is
+       ! not at an output time.
+       var_info_type('refl10cm_1km_max'                , 'real'      , 1)  &
     ]
 
 contains

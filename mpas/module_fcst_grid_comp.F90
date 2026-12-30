@@ -19,6 +19,7 @@ module module_fcst_grid_comp
                                 pio_subsystem_lbc, pio_subsystem_output, pio_subsystem_oro, &
                                 pio_subsystem_ic, pio_stride, pio_numiotasks,               &
                                 pio_rearranger, pio_root
+  use module_mpas_config, only: restart_run
   use CCPP_data,          only: GFS_control
   use mpas_log,           only: mpas_log_write
   use mpas_derived_types, only: MPAS_LOG_CRIT
@@ -318,8 +319,11 @@ contains
        call ESMF_TimeIntervalGet(stopTime-currTime, s=dt_cap, rc=rc)
        if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, line=__LINE__, file=__FILE__)) return
 
-       ! Output at initial time
-       call atmos_model_output (Atmos)
+       ! Output at initial time. A restart starts from a state that the run it continues has
+       ! already processed (and written, if output was due), so skip it: otherwise the
+       ! restart-time state would enter the diagnostics' "maximum since the last output"
+       ! windows (refl10cm_1km_max) a second time.
+       if (.not. restart_run) call atmos_model_output (Atmos)
 
        first=.false.
     endif

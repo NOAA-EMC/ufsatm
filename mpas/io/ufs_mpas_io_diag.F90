@@ -204,6 +204,7 @@ contains
     use GFS_typedefs,         only : GFS_tbd_type
     use GFS_typedefs,         only : GFS_sfcprop_type
     use GFS_typedefs,         only : GFS_coupling_type
+    use module_mpas_config,   only : restart_run
     use mpas_derived_types,   only : mpas_pool_type
     use mpas_pool_routines,   only : mpas_pool_get_subpool, mpas_pool_get_dimension
     use mpas_pool_routines,   only : mpas_pool_get_array, mpas_pool_get_config
@@ -298,9 +299,10 @@ contains
     call mpas_pool_get_array(mesh,     'zgrid'           , zgrid           )
     nlev = size(refl10cm, 1)
 
-    ! refl10cm_1km_max starts at the floor; afterwards it is reset after each diag_phys write.
+    ! refl10cm_1km_max starts at the floor (a restart has it from the restart file);
+    ! afterwards it is reset after each diag_phys write.
     if (.not. refl_1km_max_initialized) then
-       refl10cm_1km_max(:) = refl_min
+       if (.not. restart_run) refl10cm_1km_max(:) = refl_min
        refl_1km_max_initialized = .true.
     end if
     call mpas_pool_get_array(diag_phys,'rainc'     , rainc     )
