@@ -313,6 +313,14 @@ contains
     if (associated(diag%totgrpb)) call add2('diag_totgrpb', diag%totgrpb)
     if (associated(diag%frzr))    call add2('diag_frzr',    diag%frzr)
     if (associated(diag%frzrb))   call add2('diag_frzrb',   diag%frzrb)
+    ! RUC accumulators that the UFS-FV3 surface restart list does not carry: snowfall water
+    ! equivalent (acsnow, written to mpasout) and snowmelt (snowmt). (snowfallac is in it.)
+    if (control%lsm == control%lsm_ruc) then
+       if (associated(surface%acsnow_land)) call add2('ruc_acsnow_land', surface%acsnow_land)
+       if (associated(surface%acsnow_ice))  call add2('ruc_acsnow_ice',  surface%acsnow_ice)
+       if (associated(diag%snowmt_land))    call add2('diag_snowmt_land', diag%snowmt_land)
+       if (associated(diag%snowmt_ice))     call add2('diag_snowmt_ice',  diag%snowmt_ice)
+    end if
     if (associated(diag%srunoff)) call add2('diag_srunoff', diag%srunoff)
     if (associated(diag%runoff))  call add2('diag_runoff',  diag%runoff)
     if (associated(diag%totprcpb) .and. associated(diag%cnvprcpb)) then
