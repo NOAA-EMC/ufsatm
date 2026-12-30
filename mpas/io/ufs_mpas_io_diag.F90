@@ -417,7 +417,8 @@ contains
           !     refl10cm_max     column maximum (composite reflectivity)
           !     refl10cm_1km     interpolated linearly to 1 km above ground, using the
           !                      layer mid-point heights above ground
-          !     refl10cm_1km_max maximum of refl10cm_1km since the last diag_phys output
+          !     refl10cm_1km_max maximum of refl10cm_1km since the last diag_phys output,
+          !                      over the steps' microphysics results
           !     (CCPP computes refl_10cm only with lradar = .true.)
           refl10cm_max(iCol) = max(refl_min, maxval(refl10cm(1:nlev,iCol)))
           kp = 1
@@ -431,7 +432,11 @@ contains
           w1 = min(1._RKIND, max(0._RKIND, w1))
           refl10cm_1km(iCol)     = w1             * max(refl_min, refl10cm(kp,  iCol)) + &
                                    (1._RKIND - w1) * max(refl_min, refl10cm(kp+1,iCol))
-          refl10cm_1km_max(iCol) = max(refl10cm_1km_max(iCol), refl10cm_1km(iCol))
+          ! Not at the initial-time call (before the first microphysics step), whose
+          ! refl_10cm is not a microphysics result yet.
+          if (.not. control % first_time_step) then
+             refl10cm_1km_max(iCol) = max(refl10cm_1km_max(iCol), refl10cm_1km(iCol))
+          end if
 
           ! --- Precipitation: UFS m (lwe) -> MPAS mm
           !     (totsnw/totgrp are declared kg m-2 in GFS_typedefs.meta, but GFS_MP_generic_post
