@@ -25,13 +25,15 @@ endif()
 # Find C pre-processor
 if(CMAKE_C_COMPILER_ID MATCHES GNU)
   find_program(CPP_EXECUTABLE NAMES cpp REQUIRED)
-  set(CPP_EXTRA_FLAGS -traditional -DMPAS_UFS_DYCORE -DSTOCHASTIC_PHYSICS)
+  set(CPP_EXTRA_FLAGS -traditional -DSTOCHASTIC_PHYSICS)
 elseif(CMAKE_C_COMPILER_ID MATCHES "(Apple)?Clang" )
   find_program(CPP_EXECUTABLE NAMES cpp REQUIRED)
 else()
   message(STATUS "Unknown compiler: ${CMAKE_C_COMPILER_ID}")
   set(CPP_EXECUTABLE ${CMAKE_C_COMPILER})
 endif()
+
+list(APPEND CPP_EXTRA_FLAGS -DMPAS_UFS_DYCORE)
 
 # Fortran module output directory for build interface
 set(MPAS_MODULE_DIR ${PROJECT_NAME}/module/${CMAKE_Fortran_COMPILER_ID}/${CMAKE_Fortran_COMPILER_VERSION})
